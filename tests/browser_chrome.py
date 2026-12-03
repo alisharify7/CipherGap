@@ -21,9 +21,15 @@ with sync_playwright() as p:
  # The toolbar lives outside React's composer and follows its native width.
  assert page.locator('body > #ciphergap-toolbar #ciphergap-btn').count()==1
  for width in [320,390,1280]:
-  page.set_viewport_size({'width':width,'height':760});page.wait_for_timeout(180)
-  geometry=page.evaluate("""()=>{const t=document.getElementById('ciphergap-toolbar').getBoundingClientRect(),c=document.querySelector('[aria-label=message-composer]').getBoundingClientRect();return {x:Math.abs(t.x-c.x),w:Math.abs(t.width-c.width),above:t.bottom<c.top,inside:t.left>=0&&t.right<=innerWidth};}""")
-  assert geometry['x']<1 and geometry['w']<1 and geometry['above'] and geometry['inside'],geometry
+  page.set_viewport_size({'width':width,'height':760})
+  page.wait_for_function("""()=>{
+   const toolbar=document.querySelector('#ciphergap-toolbar').getBoundingClientRect();
+   const composer=document.querySelector('[aria-label=message-composer]').getBoundingClientRect();
+   return Math.abs(toolbar.x-composer.x)<1 && Math.abs(toolbar.width-composer.width)<1
+     && toolbar.bottom<composer.top && toolbar.left>=0 && toolbar.right<=innerWidth;
+  }""")
+  status=page.locator('#ciphergap-security-status')
+  assert status.evaluate('el=>el.scrollWidth<=el.clientWidth'), f'Security status overflows at {width}px'
  page.set_viewport_size({'width':440,'height':760})
  print('PASS Bale separate send controls and aligned 320/390/1280 px toolbar')
  # Stop while a secure picker is open. Never deliver its original bytes.

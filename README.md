@@ -12,7 +12,7 @@
 ![Chrome, Firefox, Android](https://img.shields.io/badge/platforms-Chrome%20%C2%B7%20Firefox%20%C2%B7%20Android-4b6f5f)
 ![No backend](https://img.shields.io/badge/backend-none-lightgrey)
 
-[Website & installation guide](https://alisharify7.github.io/CipherGap/) · [Downloads](#downloads--desktop-170--android-014) · [Demo](#demo) · [Android source](https://github.com/alisharify7/CipherGap/tree/android) · [Changelog](CHANGELOG.md)
+[Website & installation guide](https://alisharify7.github.io/CipherGap/) · [Downloads](#downloads--desktop-181--android-014) · [Demo](#demo) · [Android source](https://github.com/alisharify7/CipherGap/tree/android) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -36,7 +36,7 @@ A 34-second walkthrough of shipped behaviour: Alice sets up a secure chat, Bob a
 
 ## Quick start
 
-1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-170--android-014), or the Android APK. Then open your messenger's web version.
+1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-181--android-014), or the Android APK. Then open your messenger's web version.
 2. **Set up a secure chat:** open a conversation, open CipherGap's **Security** page and choose **Set up secure chat**. Your partner accepts the request in the chat; compare the six-digit code over a trusted channel and mark the key verified.
 3. **Send:** write your message and press the injected **Encrypt** button (or **Encrypted file** for attachments). Your partner clicks **Decrypt** or **Open**.
 
