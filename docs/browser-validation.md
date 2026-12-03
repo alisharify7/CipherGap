@@ -1,3 +1,18 @@
+# Desktop 1.8.2 — 2026-12-04
+
+All 46 Node regression checks and the browser package identity check passed.
+Chromium and Firefox 157.0 passed encrypted messaging and file workflows across
+Bale, Eitaa, Telegram Web A, Rubika and Soroush Plus using isolated fixtures.
+The Firefox regression also covers version 2 message decoding when the browser
+blocks access to the byte array constructor. The Chromium toolbar check verifies
+alignment and security label overflow at 320, 390 and 1280 px.
+
+Both release ZIPs built successfully and matched their published checksums on
+GitHub and the website. Firefox branch synchronization and Android debug build
+and lint passed in CI. The browser fixtures use synthetic conversations. Edge
+and Brave share the Chromium package and were not tested separately. The Android
+app was not tested on a device for this release.
+
 # Eitaa numeric/username URLs — 1.7.0, 2026-10-07
 
 Eitaa's shared chat parser now accepts both `#333000` and `#@mralizohdi`,
