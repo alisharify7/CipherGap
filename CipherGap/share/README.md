@@ -18,8 +18,9 @@ are migrated incrementally.
 - `encoding.js` owns UTF-8, Base64, byte concatenation, and hexadecimal helpers.
 - `protocol.js` builds and parses CGP, exchange start/ACK, and SAS messages. It
   also owns strict validation and display formatting for protocol identifiers.
-- `crypto.js` owns the single SHA-256 → AES-GCM key derivation and message
-  encryption/decryption implementation.
+- `keyring.js` handles the v2 HKDF/PBKDF2 key schedule, daily ratchet and legacy v1 keys.
+- `crypto.js` encrypts and decrypts v2 text and self-destructing messages and reads legacy v1 messages. Its byte views avoid constructor lookups that Firefox blocks in content scripts.
+- `group_protocol.js` builds and verifies the group invitation, key delivery and rotation packets.
 - `file_crypto.js` owns the CGPE container and file encryption/decryption.
 - `dh_crypto.js` owns P-256 ECDH, shared-secret derivation, SAS, and fingerprints.
 - `messenger_adapter.js` owns adapter registration and chat-context resolution.
