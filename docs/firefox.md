@@ -35,6 +35,10 @@ changes on `main` and edit the build tool for platform manifest differences.
 
 ## Checks
 
+Desktop 1.8.2 fixes opening version 2 text and self-destructing messages in
+Firefox. See the [1.8.2 release notes](releases/v1.8.2.md) and
+[browser validation record](browser-validation.md#desktop-182--2026-12-04).
+
 ```sh
 node --test tests/*.test.js
 python3 -m unittest discover -s tests -p '*_test.py'
@@ -42,14 +46,16 @@ python3 tests/browser_chrome.py
 python3 tests/browser_firefox.py
 python3 tests/browser_messengers.py
 python3 tests/browser_messengers_firefox.py
+python3 tests/browser_messengers_firefox.py --new-messengers
 ```
 
 Browser checks need optional Python Playwright/Marionette tools. Install them in
 an isolated environment with `pip install playwright marionette_driver`, and
 install Chromium with `playwright install chromium`. The Firefox check defaults
-to Debian's real ESR binary; set FIREFOX_BINARY on other systems. Media fixtures additionally require ffmpeg. Both checks
-use new, isolated profiles and synthetic Bale, Eitaa and Telegram Web A DOM fixtures. They do not log into
-user accounts or send messages over the network.
+to Debian's ESR binary. Set `FIREFOX_BINARY` on other systems. Media fixtures
+require `ffmpeg`. The checks use isolated profiles and synthetic Bale, Eitaa,
+Telegram Web A, Rubika and Soroush Plus DOM fixtures. They do not log into user
+accounts or send messages over the network.
 
 Actual Firefox ESR 140.16 validation covered unsigned installation, background
 startup, MAIN/isolated content scripts, ECDH/SAS between two fixtures, shared keys,

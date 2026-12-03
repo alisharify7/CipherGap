@@ -101,7 +101,9 @@ The Android app uses the same shared keys and backup format as the desktop exten
 
 </details>
 
-## New in 1.8.0
+## Desktop 1.8.2 and recent features
+
+**Fixed in 1.8.2:** Firefox can decrypt version 2 text and self-destructing messages, including messages sent by earlier versions. Chat security labels also stay inside the toolbar at narrow widths. [Release notes](docs/releases/v1.8.2.md)
 
 > Released in desktop **1.8.0**. The Android app (0.1.4) does not include them yet; its core is synchronized from this repository and a new Android build follows separately.
 
@@ -109,7 +111,7 @@ The Android app uses the same shared keys and backup format as the desktop exten
 * **Stronger key derivation (message format v2):** HKDF-SHA256 for random keys and PBKDF2-SHA256 (600,000 iterations) for typed passphrases.
 * **Authenticated headers:** AES-GCM additional data covers the message header (version, timestamp, purpose) and the file header (name, type, epoch), so tampering is detected. Messages are not bound to a chat ID, because each person's ID for the same conversation differs.
 * **Self-destructing messages:** a timer button in the chat controls: 5 minutes, 1 hour, 24 hours, 7 days, or burn after reading (30 seconds after the recipient opens it). Enforced by CipherGap on each device; it cannot stop screenshots, copies or a modified client.
-* **Secure group chats:** one member creates a group invitation from the popup; members join from the invitation card in the chat with one click, and the creator approves each person. Approval delivers the group key sealed (ECDH + AES-GCM) to that member only, so other members and the messenger cannot open it. Everything else (forward secrecy, self-destruct timers, files) works in the group. Fingerprints are shown on every card; approve only people you recognise. Removing someone means creating a new invitation and approving the remaining members again.
+* **Secure group chats:** one member creates a group invitation from the popup. Members join from the invitation card and the creator approves each person. Approval delivers a sealed group key (ECDH + AES-GCM) to that member. Group chats support forward secrecy, self-destruct timers and files. Fingerprints appear on every card. Approve only people you recognise.
 * **Optional app lock (browser extension):** a passphrase of at least 6 characters encrypts saved chat keys at rest. It locks after inactivity and when the browser closes, and slows repeated wrong guesses. A forgotten passphrase cannot be recovered; restore from an encrypted backup. Android does not have this lock yet.
 
 **New in 1.8.1:** group creators can remove a member or rotate the group key; the popup shows each key's type, age and how far back messages are readable; an optional review step shows the ciphertext before sending; and an in-chat search finds decrypted messages loaded in the open chat.
@@ -306,8 +308,8 @@ are automatically copied to the Android core, tested and built by
 [the Android synchronization workflow](.github/workflows/sync-android.yml).
 [Firefox builds and automatic branch synchronization](docs/firefox.md) includes
 package and isolated browser checks.
-See [the browser validation record](docs/browser-validation.md) for the tested
-two-account Bale workflows and current limits.
+See [the browser validation record](docs/browser-validation.md) for the 1.8.2
+fixture results, earlier live-account checks and current limits.
 
 Contributions, bug reports, and feature requests are welcome.
 
