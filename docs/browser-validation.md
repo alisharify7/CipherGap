@@ -1,3 +1,7 @@
+# Current browser validation
+
+See the [desktop 1.8.2 browser validation on main](https://github.com/alisharify7/CipherGap/blob/main/docs/browser-validation.md#desktop-182--2026-12-04) for the latest results. The entries below document earlier releases.
+
 # Browser validation
 
 ## 1.5.0 — 2026-10-04

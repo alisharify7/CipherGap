@@ -45,14 +45,14 @@ ANDROID_HOME=/path/to/sdk python3 tools/capture_website_screenshots.py \
   --desktop ../CipherGap --android ../CipherGap-android
 ```
 
-`website/downloads/` serves the matching Chrome/Firefox ZIPs and Android debug
-APK directly. These are manual installation builds, not store publications or
-new GitHub Releases. Android requires Android 8+ and a compatible isolated-world
-WebView. Firefox 140+ uses a temporary add-on that is removed on restart.
+`website/downloads/` mirrors the desktop 1.8.2 Chrome and Firefox ZIPs and the
+signed Android 0.1.4 APK. The old debug APK is available for backup migration.
+Android requires Android 8+ and a compatible isolated-world WebView. Firefox
+140+ uses a temporary add-on that is removed on restart.
 `checksums.txt` and `provenance.json` identify the published bytes and commits.
 When updating versions, rebuild from the corresponding source branches, replace
-packages and checksums, recapture images, and update website copy/translations
-and version checks in the browser validation.
+packages, checksums and download provenance, and update bilingual release copy.
+Refresh screenshots when the interface changes and record the builds used.
 
 ## Publishing
 

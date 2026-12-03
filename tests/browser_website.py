@@ -86,7 +86,8 @@ with sync_playwright() as p:
         assert hashlib.sha256(response.body()).hexdigest()==digest,name
         with zipfile.ZipFile(BytesIO(response.body())) as archive:
             if name.endswith('.zip'):
-                manifest=json.loads(archive.read('manifest.json'));assert manifest['version']=='1.7.0'
+                manifest=json.loads(archive.read('manifest.json'))
+                assert manifest['version']==downloads['desktop_version'],name
                 if 'firefox' in name:
                     assert manifest['background'].get('scripts') and not manifest['background'].get('service_worker')
                 else:assert manifest['background'].get('service_worker')
@@ -95,7 +96,7 @@ with sync_playwright() as p:
                 else:assert downloads['android_build'].startswith('signed release APK')
                 assert 'assets/extension/share/key_transfer.js' in archive.namelist()
     apk=page.locator('.apk-download').get_attribute('href')
-    assert apk=='website/downloads/ciphergap-android-0.1.4.apk'
+    assert apk==f'website/downloads/ciphergap-android-{downloads["android_version"]}.apk'
     android=browser.new_context(user_agent='Mozilla/5.0 (Linux; Android 16) Chrome/147.0.0.0 Mobile Safari/537.36', viewport={'width':390,'height':844})
     mobile=android.new_page();mobile.goto(url)
     assert mobile.locator('#tab-android').get_attribute('aria-selected')=='true'

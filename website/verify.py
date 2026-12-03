@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 UNTRANSLATED = """(()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),o=[];let n;
@@ -42,7 +42,7 @@ try:
             assert page.locator("html").get_attribute("dir") == "rtl"
             assert page.locator("#hero-title").inner_text().startswith("همان چت همیشگی")
             page.evaluate("document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager')")
-            page.wait_for_function("[...document.images].filter(i => i.getAttribute('src')).every(i => i.complete && i.naturalWidth > 0)")
+            page.wait_for_function("() => Array.from(document.images).filter(i => i.getAttribute('src')).every(i => i.complete && i.naturalWidth > 0)")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, "fa overflow")
             assert page.evaluate("document.fonts.check('14px Vazirmatn')")
             page.locator("#tab-firefox").click()
@@ -66,7 +66,8 @@ try:
             page.locator("#language-select").select_option("en")
             assert page.locator("html").get_attribute("dir") == "ltr"
             assert page.locator("#hero-title").inner_text() == "Your usual chat.\nWith encryption."
-            assert page.locator("#upcoming-title").inner_text() == "In the next release.\nNot released yet."
+            assert page.locator("#upcoming-title").inner_text() == "Desktop 1.8.2\nBrowser fixes"
+            assert "Firefox can open version 2" in page.locator("#upcoming .section-heading").inner_text()
             assert "Secure group chats" in page.locator(".upcoming-grid").inner_text()
             assert not page.evaluate(UNTRANSLATED), page.evaluate(UNTRANSLATED)
             assert page.evaluate("document.fonts.check('14px Inter')")
@@ -86,7 +87,7 @@ try:
         assert page.evaluate("navigator.clipboard.readText()") == "chrome://extensions"
         page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async () => {throw new Error('denied')}}})")
         page.locator('[data-copy="chrome://extensions"]').click()
-        assert "دسترس نیست" in page.locator("#copy-status").inner_text()
+        expect(page.locator("#copy-status")).to_contain_text("دسترس نیست")
         print("PASS: clipboard success and recovery feedback")
         browser.close()
 finally:

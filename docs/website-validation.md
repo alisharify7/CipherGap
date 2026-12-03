@@ -1,3 +1,12 @@
+# Desktop 1.8.2 website validation — 2026-12-04
+
+Both Chromium website suites passed. The smoke check covered Persian and
+English, navigation, installation tabs, FAQs, themes and clipboard feedback at
+320, 390, 768, 1024, 1280 and 1440 px. The full check verified all four
+installation guides, screenshot dialogs, links, download SHA-256 checksums and
+the desktop ZIP manifests. The screenshots still document desktop 1.7.0 and
+Android 0.1.3. Current downloads are desktop 1.8.2 and signed Android 0.1.4.
+
 # Website redesign validation — 2026-10-07
 
 Validated the static site with `python3 tests/browser_website.py` against the

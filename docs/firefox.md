@@ -1,5 +1,7 @@
 # Firefox edition and shared builds
 
+See the [current Firefox guide on main](https://github.com/alisharify7/CipherGap/blob/main/docs/firefox.md) and [desktop 1.8.2 release](https://github.com/alisharify7/CipherGap/releases/tag/v1.8.2).
+
 `main` is the source of truth for both browsers. The `firefox` branch uses exactly
 the same UI, encryption, translations, adapters and tests. Only its generated
 manifest differs: Firefox uses a background event page, adds clipboardWrite for

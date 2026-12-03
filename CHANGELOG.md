@@ -1,5 +1,10 @@
 # Changelog
 
+## Desktop 1.8.2 website update — 2026-12-04
+
+- Added Persian and English release copy for the Firefox decryption fix and the narrow toolbar fix.
+- Updated installation and compatibility documentation and refreshed the browser checks against the published downloads.
+
 ## Website release links — 2026-10-06
 
 - Updated Chrome/Firefox downloads to the 1.6.1 release packages and Android to 0.1.2.
