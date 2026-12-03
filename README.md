@@ -31,7 +31,7 @@ The **About** tab includes the website, GitHub repository and compatibility guid
 
 [Security interface](docs/images/security.png) · [File interface](docs/images/files.png)
 
-[Changelog](CHANGELOG.md) · [Release notes for v1.7.0](docs/releases/v1.7.0.md)
+[Android 0.1.4 release notes](docs/releases/android-v0.1.4.md) · [Desktop 1.8.2 release notes](https://github.com/alisharify7/CipherGap/blob/main/docs/releases/v1.8.2.md)
 
 ## Installation
 

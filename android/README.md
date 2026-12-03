@@ -9,6 +9,10 @@ It does not modify native messenger apps.
 Android **0.1.4** (version code 6) includes all five messengers and the shared
 emoji/sticker picker. Download the signed release below or build it yourself.
 
+The published 0.1.4 APK uses the older message format. Desktop 1.8.2 uses the
+version 2 format for new messages. The Android branch's development builds
+include the newer shared core. See the [desktop 1.8.2 release notes](https://github.com/alisharify7/CipherGap/blob/main/docs/releases/v1.8.2.md).
+
 ## Install and use
 
 1. Download [ciphergap-android-0.1.4.apk](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/ciphergap-android-0.1.4.apk)
