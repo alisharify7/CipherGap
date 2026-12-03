@@ -7,12 +7,12 @@
 **Encrypt messages and files on your device before they reach the messenger. Keep chatting where you already chat.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f55)](LICENSE)
-[![Desktop 1.8.1](https://img.shields.io/badge/desktop-1.8.1-163b32)](https://github.com/alisharify7/CipherGap/releases/tag/v1.8.1)
+[![Desktop 1.8.2](https://img.shields.io/badge/desktop-1.8.2-163b32)](https://github.com/alisharify7/CipherGap/releases/tag/v1.8.2)
 [![Android 0.1.4](https://img.shields.io/badge/android-0.1.4-3ddc84)](https://github.com/alisharify7/CipherGap/releases/tag/android-v0.1.4)
 ![Chrome, Firefox, Android](https://img.shields.io/badge/platforms-Chrome%20%C2%B7%20Firefox%20%C2%B7%20Android-4b6f5f)
 ![No backend](https://img.shields.io/badge/backend-none-lightgrey)
 
-[Website & installation guide](https://alisharify7.github.io/CipherGap/) · [Downloads](#downloads--desktop-181--android-014) · [Demo](#demo) · [Android source](https://github.com/alisharify7/CipherGap/tree/android) · [Changelog](CHANGELOG.md)
+[Website & installation guide](https://alisharify7.github.io/CipherGap/) · [Downloads](#downloads--desktop-182--android-014) · [Demo](#demo) · [Android source](https://github.com/alisharify7/CipherGap/tree/android) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -36,7 +36,7 @@ A 34-second walkthrough of shipped behaviour: Alice sets up a secure chat, Bob a
 
 ## Quick start
 
-1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-181--android-014), or the Android APK. Then open your messenger's web version.
+1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-182--android-014), or the Android APK. Then open your messenger's web version.
 2. **Set up a secure chat:** open a conversation, open CipherGap's **Security** page and choose **Set up secure chat**. Your partner accepts the request in the chat; compare the six-digit code over a trusted channel and mark the key verified.
 3. **Send:** write your message and press the injected **Encrypt** button (or **Encrypted file** for attachments). Your partner clicks **Decrypt** or **Open**.
 
@@ -149,16 +149,16 @@ Honest limitations:
 
 **Do old messages stay readable after updates?** Yes so far: format upgrades keep old readers registered. The v2 format in 1.8.0 is the exception: it needs both people to update to read new messages.
 
-[Support CipherGap](https://www.coffeete.ir/alisharify7) · [Changelog](CHANGELOG.md) · [Release notes for v1.8.1](docs/releases/v1.8.1.md)
+[Support CipherGap](https://www.coffeete.ir/alisharify7) · [Changelog](CHANGELOG.md) · [Release notes for v1.8.2](docs/releases/v1.8.2.md)
 
 ## Installation
 
-### Downloads — desktop 1.8.1 / Android 0.1.4
+### Downloads — desktop 1.8.2 / Android 0.1.4
 
-- [Chrome / Chromium / Edge / Brave ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.8.1/ciphergap-1.8.1-chrome.zip)
-- [Firefox desktop ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.8.1/ciphergap-1.8.1-firefox.zip) — unsigned; temporary installation.
+- [Chrome / Chromium / Edge / Brave ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.8.2/ciphergap-1.8.2-chrome.zip)
+- [Firefox desktop ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.8.2/ciphergap-1.8.2-firefox.zip) — unsigned, temporary installation.
 - [Android APK](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/ciphergap-android-0.1.4.apk) — signed release build; Android 8+ and a compatible WebView required.
-- [Desktop SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/v1.8.1/SHA256SUMS) · [Android SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/SHA256SUMS)
+- [Desktop SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/v1.8.2/SHA256SUMS) · [Android SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/SHA256SUMS)
 
 Follow the [installation guide](https://alisharify7.github.io/CipherGap/#installation).
 

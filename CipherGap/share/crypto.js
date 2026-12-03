@@ -138,13 +138,17 @@ function encode_v2_body(text, options = {}) {
 
 function decode_v2_body(bytes) {
     const encoding = globalThis.CipherGapShared.encoding;
+    // Explicit views avoid TypedArray species lookups across Firefox's Xrays.
+    const body_text = (offset) => encoding.decode_utf8(
+        new Uint8Array(bytes.buffer, bytes.byteOffset + offset, bytes.byteLength - offset)
+    );
     if (bytes.length >= 1 && bytes[0] === V2_KIND_TEXT) {
-        return { text: encoding.decode_utf8(bytes.subarray(1)), expiresAt: 0, viewSeconds: 0 };
+        return { text: body_text(1), expiresAt: 0, viewSeconds: 0 };
     }
     if (bytes.length >= 11 && bytes[0] === V2_KIND_TIMED) {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         return {
-            text: encoding.decode_utf8(bytes.subarray(11)),
+            text: body_text(11),
             expiresAt: view.getUint32(1) * 2 ** 32 + view.getUint32(5),
             viewSeconds: view.getUint16(9)
         };

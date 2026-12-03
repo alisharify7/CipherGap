@@ -54,6 +54,24 @@ test("self-destruct fields are authenticated and returned", async () => {
     assert.deepEqual([o.text, o.expiresAt, o.viewSeconds], ["secret", exp, 30]);
 });
 
+test("v2 decoding accepts Firefox views with inaccessible constructors", () => {
+    const expiresAt = 1_800_000_000_000;
+    for (const options of [{}, { expiresAt, viewSeconds: 30 }]) {
+        const body = encode_v2_body("سلام 🔒", options);
+        const buffer = new Uint8Array(body.length + 2);
+        buffer.set(body, 1);
+        const view = new Uint8Array(buffer.buffer, 1, body.length);
+        Object.defineProperty(view, "constructor", {
+            get() { throw new Error("Permission denied to access property constructor"); }
+        });
+        assert.deepEqual(decode_v2_body(view), {
+            text: "سلام 🔒",
+            expiresAt: options.expiresAt ?? 0,
+            viewSeconds: options.viewSeconds ?? 0
+        });
+    }
+});
+
 test("ratchet: forward secrecy and interoperability", async () => {
     const root = b64(32);
     const alice = await S.keyring.ratchet_forward(root, 3);      // ratcheted device
