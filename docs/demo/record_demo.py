@@ -7,14 +7,16 @@ both sides are composed into captioned frames and encoded to WebM and GIF.
 
 Setup (once):
   python3 -m venv .venv && .venv/bin/pip install playwright pillow
-  .venv/bin/playwright install chromium ffmpeg
+  .venv/bin/playwright install chromium
+  Install ffmpeg with the libvpx-vp9 encoder.
 Run from the repository root:
-  .venv/bin/python docs/demo/record_demo.py      # writes docs/demo/*
-FFMPEG=/path/to/ffmpeg overrides the binary. Playwright's bundled build can
-write VP9/WebM only; a full ffmpeg could also produce MP4.
+  .venv/bin/python docs/demo/record_demo.py --screenshots /tmp/ciphergap-shots
+FFMPEG=/path/to/ffmpeg overrides the encoder. --screenshots also captures the
+Security, Files and Transfer tabs in English and Persian.
 """
-import base64, glob, html, os, shutil, subprocess, sys, tempfile
+import argparse, base64, html, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[2]
@@ -38,7 +40,7 @@ def find_ffmpeg():
     found = os.environ.get('FFMPEG') or shutil.which('ffmpeg')
     if found:
         return found
-    return glob.glob(os.path.expanduser('~/Library/Caches/ms-playwright/ffmpeg-*/ffmpeg-mac'))[0]
+    raise SystemExit('Install ffmpeg with libvpx-vp9 or set FFMPEG.')
 
 
 def page_html():
@@ -46,7 +48,7 @@ def page_html():
     return h.replace('<body>', '<body><h3 style="margin:0 0 8px;font-size:15px"></h3>', 1)
 
 
-def main():
+def main(screenshots):
     ffmpeg = find_ffmpeg()
     work = Path(tempfile.mkdtemp(prefix='cg-demo-'))
     profile = Path(tempfile.mkdtemp(prefix='cg-demo-profile-'))
@@ -59,7 +61,7 @@ def main():
             viewport={'width': W, 'height': H})
         ctx.route(base + '**', lambda route, req: route.fulfill(body=page_html(), content_type='text/html'))
         worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
-        worker.evaluate('()=>chrome.storage.local.set({ciphergap_ui_language:"en"})')
+        worker.evaluate('()=>chrome.storage.local.set({ciphergap_ui_language:"en",ciphergap_ui_theme:"light"})')
         pages = []
         for uid, who in (('601', 'Alice'), ('602', 'Bob')):
             p = ctx.new_page(); p.goto(base + '#' + uid); p.wait_for_selector('#ciphergap-toolbar')
@@ -73,47 +75,91 @@ def main():
         for p, who in zip(pages, ('Alice', 'Bob')):
             p.evaluate('w=>{document.querySelector("h3").textContent=w}', who + ' - mock messenger page (local test fixture)')
 
-        def action(i, m):
-            return worker.evaluate('([id,m])=>chrome.tabs.sendMessage(id,m)', [tabs[i], dict(m, expectedStorageKey=contexts[i]['storageKey'])])
+        assert [context['chatId'] for context in contexts] == ['601', '602'], contexts
+        popup_url = worker.url.rsplit('/', 1)[0] + '/popup/popup.html'
+        popups = []
+        for tab in tabs:
+            popup = ctx.new_page()
+            popup.set_viewport_size({'width': 440, 'height': 590})
+            popup.goto(f'{popup_url}?tabId={tab}')
+            popup.locator('#exchangeBtn').wait_for()
+            popup.evaluate('document.fonts.ready')
+            popups.append(popup)
         renderer = ctx.new_page()
 
-        def frame(caption, seconds, note=None):
-            for p in pages:
-                p.bring_to_front(); p.wait_for_timeout(350)
-            a = base64.b64encode(pages[0].screenshot()).decode(); b = base64.b64encode(pages[1].screenshot()).decode()
+        def frame(caption, seconds, note=None, panels=None):
+            images = []
+            for i, panel in enumerate(panels or pages):
+                panel.bring_to_front()
+                shot = base64.b64encode(panel.screenshot()).decode()
+                label = ('Alice', 'Bob')[i]
+                images.append(f'<figure><figcaption>{label}</figcaption><img src="data:image/png;base64,{shot}"></figure>')
             n = f'<div class="note">{html.escape(note)}</div>' if note else ''
             renderer.set_viewport_size({'width': 1280, 'height': 720})
             renderer.set_content(f'''<style>*{{box-sizing:border-box}}body{{margin:0;width:1280px;height:720px;background:#163b32;color:#fff;font-family:system-ui,sans-serif;position:relative}}
 header{{display:flex;align-items:center;gap:14px;padding:20px 40px}}header img{{width:44px}}header b{{font-size:26px}}header span{{margin-inline-start:auto;color:#d6ed91;font-size:15px}}
-.cap{{padding:0 40px 14px;font-size:27px;font-weight:650;color:#d6ed91;height:50px}}.row{{display:flex;gap:24px;justify-content:center}}.row img{{width:560px;height:{int(560*H/W)}px;border-radius:12px;background:#fff}}
+.cap{{padding:0 40px 14px;font-size:27px;font-weight:650;color:#d6ed91;height:50px}}.row{{display:flex;gap:24px;justify-content:center}}.row figure{{margin:0;width:550px;text-align:center}}.row figcaption{{margin:0 0 6px;font-weight:600}}.row img{{max-width:100%;height:500px;object-fit:contain;border-radius:12px}}
 .note{{position:absolute;left:40px;right:40px;bottom:18px;background:#0c2620;border:1px solid #3f6f5f;border-radius:10px;padding:10px 16px;font:14px/1.4 ui-monospace,monospace;color:#cfe6c0;overflow-wrap:anywhere}}</style>
-<header><img src="data:image/svg+xml;base64,{logo}"><b>CipherGap</b><span>Demo on a local mock page, not a real messenger</span></header>
-<div class="cap">{html.escape(caption)}</div><div class="row"><img src="data:image/png;base64,{a}"><img src="data:image/png;base64,{b}"></div>{n}''')
+<header><img src="data:image/svg+xml;base64,{logo}"><b>CipherGap</b><span>Local demo with sample messages</span></header>
+<div class="cap">{html.escape(caption)}</div><div class="row">{"".join(images)}</div>{n}''')
             path = work / f'f{len(shots):03d}.jpg'; renderer.screenshot(path=str(path), type='jpeg', quality=92); shots.append((path, seconds))
 
+        def capture_sections(*sections):
+            if not screenshots:
+                return
+            screenshots.mkdir(parents=True, exist_ok=True)
+            popup = popups[0]
+            for language in ('en', 'fa'):
+                worker.evaluate('lang=>chrome.storage.local.set({ciphergap_ui_language:lang})', language)
+                popup.wait_for_function('lang=>document.documentElement.lang===lang', arg=language)
+                popup.evaluate('document.fonts.ready')
+                for section in sections:
+                    popup.locator('#nav-' + section).click()
+                    popup.locator('#page-' + section).wait_for()
+                    popup.screenshot(path=str(screenshots / f'desktop-{section}-{language}.png'))
+            worker.evaluate('()=>chrome.storage.local.set({ciphergap_ui_language:"en"})')
+            for popup in popups:
+                popup.wait_for_function('document.documentElement.lang==="en"')
+
         editor = '#editable-message-text'
-        frame('Two people, one ordinary chat, CipherGap installed on both sides', 3)
-        started = action(0, {'action': 'start_key_exchange'}); assert started['ok'], started
-        frame('1. Alice chooses "Set up secure chat" and sends a key request', 4)
-        request = pages[0].evaluate('testSent.at(-1)'); pages[1].evaluate('s=>addMessage(s)', request)
-        accept = pages[1].locator('[data-ciphergap-exchange-action=accept]'); accept.wait_for(state='visible')
-        frame('2. Bob sees the request in the chat and can accept or decline', 4)
-        accept.click(); pages[1].wait_for_function('testSent.some(s=>s.startsWith("start exchange ack:"))')
-        ack = pages[1].evaluate('testSent.find(s=>s.startsWith("start exchange ack:"))'); pages[0].evaluate('s=>addMessage(s)', ack)
-        pages[0].wait_for_function('testSent.some(s=>s.startsWith("cg-sas|"))')
-        frame('3. Both sides derive the same key (ECDH) and show a six-digit code to compare', 5)
-        for i in (0, 1):
-            assert action(i, {'action': 'mark_key_verified', 'nonce': started['nonce']})['ok']
-        frame('4. They compare the code over a trusted channel and mark the key verified', 4)
+        frame('Set up a private chat with CipherGap 1.9.0', 3, panels=popups)
+        popups[0].locator('#exchangeBtn').click()
+        popups[0].locator('#waitingPanel').wait_for()
+        request = pages[0].evaluate('testSent.find(s=>s.startsWith("cg-hybrid-start:"))')
+        assert request, 'The extension did not send a hybrid request'
+        pages[0].evaluate('s=>addMessage(s,false)', request)
+        frame('1. Alice sends a post-quantum key exchange request', 4, panels=[popups[0], pages[1]])
+        pages[1].evaluate('s=>addMessage(s)', request)
+        accept = pages[1].locator('[data-ciphergap-exchange-action=accept]')
+        accept.wait_for(state='visible')
+        frame('2. Bob opens the request and accepts it', 4)
+        accept.click()
+        pages[1].wait_for_function('testSent.some(s=>s.startsWith("cg-hybrid-ack:"))')
+        ack = pages[1].evaluate('testSent.find(s=>s.startsWith("cg-hybrid-ack:"))')
+        pages[0].evaluate('s=>addMessage(s)', ack)
+        for popup in popups:
+            popup.locator('#sasPanel').wait_for()
+        codes = [''.join(popup.locator('#sasCode').inner_text().split()) for popup in popups]
+        assert len(codes[0]) == 18 and codes[0].isdigit() and codes[0] == codes[1], codes
+        frame('3. Compare the 18-digit codes on a trusted call', 5, panels=popups)
+        capture_sections('security')
+        for popup in popups:
+            popup.locator('#sasVerifiedBtn').click()
+            popup.locator('#verifiedPanel').wait_for()
+        frame('4. Both people confirm that the codes match', 4, panels=popups)
         pages[0].locator(editor).fill('Meet at 7. Bring the signed documents.')
         frame('5. Alice writes a normal message', 3)
         pages[0].locator('#ciphergap-btn').click(); pages[0].wait_for_function('!document.getElementById("ciphergap-btn").disabled')
         packet = pages[0].evaluate('testSent.at(-1)'); assert packet.startswith('CGP|')
         sid = pages[1].evaluate('s=>addMessage(s)', packet)
         row = pages[1].locator('#message-' + sid); row.locator('.ciphergap-decrypt-button').wait_for()
-        frame('6. She presses Encrypt; the messenger only ever receives ciphertext', 5, note='Sent through the messenger: ' + packet[:96] + '...')
+        frame('6. Alice selects Encrypt to send the message', 5, note='Ciphertext sent through the messenger: ' + packet[:88] + '…')
         row.locator('.ciphergap-decrypt-button').click(); row.locator('.ciphergap-plaintext').wait_for()
-        frame('7. Bob clicks Decrypt and reads it. Keys never leave the device', 6)
+        assert row.locator('.ciphergap-plaintext').inner_text() == 'Meet at 7. Bring the signed documents.'
+        frame('7. Bob selects Decrypt to read the message', 6)
+        if screenshots:
+            popups[0].locator('#status[data-tone="success"]').wait_for(state='detached')
+            capture_sections('files', 'transfer')
         ctx.close()
     # Playwright's minimal ffmpeg only reads piped images: repeat frames at 4 fps.
     webm = out / 'ciphergap-demo.webm'
@@ -126,16 +172,20 @@ header{{display:flex;align-items:center;gap:14px;padding:20px 40px}}header img{{
     feed.stdin.close()
     assert feed.wait() == 0, 'ffmpeg failed'
     shutil.copy(shots[-1][0], out / 'poster.jpg')
-    try:
-        from PIL import Image
-        frames, durations = [], []
-        for path, secs in shots:
-            im = Image.open(path).convert('RGB').resize((720, 405), Image.LANCZOS)
-            frames.append(im.quantize(colors=96, method=Image.MEDIANCUT)); durations.append(int(secs * 1000))
-        frames[0].save(out / 'ciphergap-demo.gif', save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
-    except ImportError:
-        print('Pillow not installed; GIF skipped')
-    print('frames:', len(shots), 'seconds:', sum(s for _, s in shots), 'work dir:', work)
+    frames, durations = [], []
+    for path, secs in shots:
+        with Image.open(path) as source:
+            im = source.convert('RGB').resize((720, 405), Image.Resampling.LANCZOS)
+        frames.append(im.quantize(colors=96, method=Image.Quantize.MEDIANCUT))
+        durations.append(int(secs * 1000))
+    frames[0].save(out / 'ciphergap-demo.gif', save_all=True, append_images=frames[1:],
+                   duration=durations, loop=0, optimize=True)
+    print('frames:', len(shots), 'seconds:', sum(s for _, s in shots))
+    shutil.rmtree(work)
+    shutil.rmtree(profile)
 
 
-main()
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--screenshots', type=Path, help='Optional output directory for six extension screenshots')
+    main(parser.parse_args().screenshots)
