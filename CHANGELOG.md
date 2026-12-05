@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.0](docs/releases/v1.9.0.md) - 2026-12-05
+
+- New one-to-one exchanges and new groups default to hybrid ML-KEM-768 + P-256. New groups use the hybrid exchange to establish the per-member wrapping keys used for delivery and rotation.
+- Compare the 18-digit code shown in CipherGap to verify a new one-to-one exchange. To exchange with an older client, explicitly choose the legacy P-256 option in Security.
+- Run a fresh exchange to protect future messages in an existing chat. The app can still open earlier messages and files with retained keys.
+
 ## [1.8.2](docs/releases/v1.8.2.md) - 2026-12-04
 
 - Fixed Firefox decryption of version 2 text and self-destructing messages.
