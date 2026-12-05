@@ -7,12 +7,12 @@
 **Encrypt messages and files on your device before they reach the messenger. Keep chatting where you already chat.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f55)](LICENSE)
-[![Desktop 1.8.2](https://img.shields.io/badge/desktop-1.8.2-163b32)](https://github.com/alisharify7/CipherGap/releases/tag/v1.8.2)
+[![Desktop 1.9.0](https://img.shields.io/badge/desktop-1.9.0-163b32)](https://github.com/alisharify7/CipherGap/releases/tag/v1.9.0)
 [![Android 0.1.4](https://img.shields.io/badge/android-0.1.4-3ddc84)](https://github.com/alisharify7/CipherGap/releases/tag/android-v0.1.4)
 ![Chrome, Firefox, Android](https://img.shields.io/badge/platforms-Chrome%20%C2%B7%20Firefox%20%C2%B7%20Android-4b6f5f)
 ![No backend](https://img.shields.io/badge/backend-none-lightgrey)
 
-[Website & installation guide](https://alisharify7.github.io/CipherGap/) · [Downloads](#downloads--desktop-182--android-014) · [Demo](#demo) · [Android source](https://github.com/alisharify7/CipherGap/tree/android) · [Changelog](CHANGELOG.md)
+[Website & installation guide](https://alisharify7.github.io/CipherGap/) · [Downloads](#downloads--desktop-190--android-014) · [Demo](#demo) · [Android source](https://github.com/alisharify7/CipherGap/tree/android) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -36,7 +36,7 @@ A 34-second walkthrough of shipped behaviour: Alice sets up a secure chat, Bob a
 
 ## Quick start
 
-1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-182--android-014), or the Android APK. Then open your messenger's web version.
+1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-190--android-014), or the Android APK. Then open your messenger's web version.
 2. **Set up a secure chat:** open a conversation, open CipherGap's **Security** page and choose **Set up secure chat**. Your partner accepts the request in the chat. Compare the verification code over a trusted channel and mark the key verified.
 3. **Send:** write your message and press the injected **Encrypt** button (or **Encrypted file** for attachments). Your partner clicks **Decrypt** or **Open**.
 
@@ -101,7 +101,9 @@ The Android app uses the same shared keys and backup format as the desktop exten
 
 </details>
 
-## Desktop 1.8.2 and recent features
+## Desktop 1.9.0 and recent features
+
+**New in 1.9.0:** New key exchanges and groups default to hybrid ML-KEM-768 + P-256. [Release notes](docs/releases/v1.9.0.md)
 
 **Fixed in 1.8.2:** Firefox can decrypt version 2 text and self-destructing messages, including messages sent by earlier versions. Chat security labels also stay inside the toolbar at narrow widths. [Release notes](docs/releases/v1.8.2.md)
 
@@ -111,7 +113,7 @@ The Android app uses the same shared keys and backup format as the desktop exten
 * **Stronger key derivation (message format v2):** HKDF-SHA256 for random keys and PBKDF2-SHA256 (600,000 iterations) for typed passphrases.
 * **Authenticated headers:** AES-GCM additional data covers the message header (version, timestamp, purpose) and the file header (name, type, epoch), so tampering is detected. Messages are not bound to a chat ID, because each person's ID for the same conversation differs.
 * **Self-destructing messages:** a timer button in the chat controls: 5 minutes, 1 hour, 24 hours, 7 days, or burn after reading (30 seconds after the recipient opens it). Enforced by CipherGap on each device; it cannot stop screenshots, copies or a modified client.
-* **Secure group chats:** one member creates a group invitation from the popup. Members join from the invitation card and the creator approves each person. Approval delivers a sealed group key (ECDH + AES-GCM) to that member. Group chats support forward secrecy, self-destruct timers and files. Fingerprints appear on every card. Approve only people you recognise.
+* **Secure group chats:** one member creates a group invitation from the popup. Members join from the invitation card and the creator approves each person. Approval delivers a sealed group key to that member. Group chats support forward secrecy, self-destruct timers and files. Fingerprints appear on every card. Approve only people you recognise.
 * **Optional app lock (browser extension):** a passphrase of at least 6 characters encrypts saved chat keys at rest. It locks after inactivity and when the browser closes, and slows repeated wrong guesses. A forgotten passphrase cannot be recovered; restore from an encrypted backup. Android does not have this lock yet.
 
 **New in 1.8.1:** group creators can remove a member or rotate the group key; the popup shows each key's type, age and how far back messages are readable; an optional review step shows the ciphertext before sending; and an in-chat search finds decrypted messages loaded in the open chat.
@@ -151,16 +153,16 @@ Honest limitations:
 
 **Do old messages stay readable after updates?** Yes so far: format upgrades keep old readers registered. The v2 format in 1.8.0 is the exception: it needs both people to update to read new messages.
 
-[Support CipherGap](https://www.coffeete.ir/alisharify7) · [Changelog](CHANGELOG.md) · [Release notes for v1.8.2](docs/releases/v1.8.2.md)
+[Support CipherGap](https://www.coffeete.ir/alisharify7) · [Changelog](CHANGELOG.md) · [Release notes for v1.9.0](docs/releases/v1.9.0.md)
 
 ## Installation
 
-### Downloads — desktop 1.8.2 / Android 0.1.4
+### Downloads — desktop 1.9.0 / Android 0.1.4
 
-- [Chrome / Chromium / Edge / Brave ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.8.2/ciphergap-1.8.2-chrome.zip)
-- [Firefox desktop ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.8.2/ciphergap-1.8.2-firefox.zip) — unsigned, temporary installation.
+- [Chrome / Chromium / Edge / Brave ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.9.0/ciphergap-1.9.0-chrome.zip)
+- [Firefox desktop ZIP](https://github.com/alisharify7/CipherGap/releases/download/v1.9.0/ciphergap-1.9.0-firefox.zip) — unsigned, temporary installation.
 - [Android APK](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/ciphergap-android-0.1.4.apk) — signed release build; Android 8+ and a compatible WebView required.
-- [Desktop SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/v1.8.2/SHA256SUMS) · [Android SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/SHA256SUMS)
+- [Desktop SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/v1.9.0/SHA256SUMS) · [Android SHA-256 checksums](https://github.com/alisharify7/CipherGap/releases/download/android-v0.1.4/SHA256SUMS)
 
 Follow the [installation guide](https://alisharify7.github.io/CipherGap/#installation).
 
@@ -198,7 +200,7 @@ install, package and sign the extension through Firefox Add-ons (AMO).
 
 A manually shared key is available under **Settings → Advanced**, but it remains marked unverified.
 
-### Post-quantum key exchange in the development build
+### Post-quantum key exchange
 
 New one-to-one exchanges and new groups use hybrid ML-KEM-768 + P-256 by default. Both participants need a build that supports the new exchange. For one-to-one chats with an older client, **Security → Advanced setup → Start legacy key exchange** explicitly selects P-256 only. The hybrid verification code has 18 digits and appears locally in CipherGap.
 
