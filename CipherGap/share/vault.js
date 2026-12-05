@@ -24,7 +24,7 @@
     // list of previous group keys, are encrypted at rest when the lock is on.
     function is_secret_name(name) {
         if (is_chat_key_name(name)) return true;
-        const match = /^(.*)__(members|oldkeys)$/.exec(String(name));
+        const match = /^(.*)__(members|oldkeys|groupsecret)$/.exec(String(name));
         return Boolean(match) && is_chat_key_name(match[1]);
     }
     function is_wrapped(value) {

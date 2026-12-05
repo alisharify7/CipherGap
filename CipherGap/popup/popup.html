@@ -113,6 +113,7 @@
 <div class="security-view incoming-panel" data-security-view="incoming" hidden="" id="incomingPanel">
 <h3 data-view-heading="" tabindex="-1">Your partner sent a request</h3>
 <p>Accept only if you expected this key exchange.</p>
+<p id="incomingExchangeMode"></p>
 <div class="fingerprint-summary">
 <span class="field-caption">Proposed fingerprint</span>
 <code dir="ltr" id="incomingFingerprint">Not available yet</code>
@@ -270,6 +271,7 @@
 <p class="input-error" hidden="" id="manualKeyError"></p>
 <button class="secondary-btn full-width-btn" disabled="" id="saveBtn" type="submit">Save manual key</button>
 </form>
+<button class="secondary-btn full-width-btn" disabled id="legacyExchangeBtn" type="button">Start legacy key exchange</button>
 </div>
 </details></section><section aria-labelledby="nav-transfer" class="page" hidden id="page-transfer" role="tabpanel">
 <div class="page-heading"><span class="eyebrow">TAKE YOUR KEYS WITH YOU</span><h2>Transfer &amp; backup</h2><p>Move your settings to another device, or share one key with your partner.</p></div>

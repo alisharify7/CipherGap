@@ -14,7 +14,7 @@ with sync_playwright() as p:
     ctx = p.chromium.launch_persistent_context(profile, channel="chromium", headless=True, args=[f"--disable-extensions-except={root}/CipherGap", f"--load-extension={root}/CipherGap"])
     worker = next((w for w in ctx.service_workers if w.url.startswith("chrome-extension://")), None) or ctx.wait_for_event("serviceworker")
     kernel = ctx.new_page(); kernel.goto(worker.url.rsplit("/", 1)[0] + "/popup/popup.html")
-    kernel.evaluate("""async()=>{for(const f of ['encoding','keyring','vault','crypto','protocol'])await new Promise(r=>{const s=document.createElement('script');s.src='../share/'+f+'.js';s.onload=r;document.head.append(s)})}""")
+    kernel.evaluate("""async()=>{for(const f of ['encoding','keyring','vault','crypto','protocol','file_crypto'])await new Promise(r=>{const s=document.createElement('script');s.src='../share/'+f+'.js';s.onload=r;document.head.append(s)})}""")
     ctx.route(base + "**", lambda route, request: route.fulfill(body=html("rubika"), content_type="text/html"))
     errors = []; pages = []
     for uid in [601, 602]:
@@ -28,8 +28,8 @@ with sync_playwright() as p:
     # 1. Key exchange stores a forward-secret ratchet state, not the root key.
     started = action(0, {"action": "start_key_exchange"}); assert started["ok"], started
     pages[1].evaluate("t=>addMessage(t)", pages[0].evaluate("testSent.at(-1)"))
-    pages[1].locator("[data-ciphergap-exchange-action=accept]").click(); pages[1].wait_for_function('testSent.some(t=>t.startsWith("start exchange ack:"))')
-    pages[0].evaluate("t=>addMessage(t)", pages[1].evaluate('testSent.find(t=>t.startsWith("start exchange ack:"))'))
+    pages[1].locator("[data-ciphergap-exchange-action=accept]").click(); pages[1].wait_for_function('testSent.some(t=>t.startsWith("cg-hybrid-ack:"))')
+    pages[0].evaluate("t=>addMessage(t)", pages[1].evaluate('testSent.find(t=>t.startsWith("cg-hybrid-ack:"))'))
     stored = worker.evaluate("async keys=>{for(let i=0;i<200;i++){const s=await chrome.storage.local.get(keys);if(keys.every(k=>s[k]))return s;await new Promise(r=>setTimeout(r,25))}throw Error('no keys')}", keys)
     assert all(str(stored[k]).startswith("cgfs1:") for k in keys), stored
     for i in (0, 1): assert action(i, {"action": "mark_key_verified", "nonce": started["nonce"]})["ok"]
@@ -97,5 +97,36 @@ with sync_playwright() as p:
     kernel.evaluate("async()=>CipherGapShared.vault.disable('correct horse')")
     assert worker.evaluate("k=>chrome.storage.local.get(k).then(s=>typeof s[k])", keys[0]) == "string"
     print("PASS app lock: encrypted at rest, locks, rejects wrong passphrase, unlocks, turns off")
+
+    before = worker.evaluate("key=>chrome.storage.local.get(key).then(s=>s[key])", keys[1])
+    file_bytes = kernel.evaluate('''async key => {
+        const file = await CipherGapShared.file_crypto.encrypt_file(new File(['before rotation'], 'history.txt'), key);
+        return Array.from(new Uint8Array(await file.arrayBuffer()));
+    }''', before)
+    rotated = action(0, {"action": "start_key_exchange"}); assert rotated["ok"], rotated
+    request_id = pages[1].evaluate("t=>addMessage(t)", pages[0].evaluate("testSent.at(-1)"))
+    accept = pages[1].locator(f'[data-msg-id="{request_id}"] [data-ciphergap-exchange-action=accept]')
+    accept.click(); accept.click()
+    pages[1].wait_for_function('testSent.filter(t=>t.startsWith("cg-hybrid-ack:")).length===2')
+    pages[0].evaluate("t=>addMessage(t)", pages[1].evaluate('testSent.findLast(t=>t.startsWith("cg-hybrid-ack:"))'))
+    after = worker.evaluate('''async ([keys, before])=>{
+        for(let i=0;i<200;i++){
+            const s=await chrome.storage.local.get(keys);
+            if(s[keys[0]]===s[keys[1]]&&s[keys[1]]!==before) return s[keys[1]];
+            await new Promise(r=>setTimeout(r,25));
+        }
+        return null;
+    }''', [keys, before]); assert after
+    history = receive(packet); history.locator(".ciphergap-plaintext").wait_for()
+    assert history.locator(".ciphergap-plaintext").inner_text() == "hello v2"
+    sid = pages[1].evaluate("bytes=>addAttachment(bytes,'history.txt')", file_bytes)
+    history_file = pages[1].locator('[data-msg-id="' + sid + '"] [rb-message-item]')
+    history_file.locator(".ciphergap-file-decrypt-button").click()
+    viewer = pages[1].locator('dialog[data-ciphergap-ui="file-viewer"]')
+    viewer.wait_for()
+    with pages[1].expect_download() as downloaded:
+        viewer.get_by_role("button", name="Download").click()
+    assert Path(downloaded.value.path()).read_bytes() == b'before rotation'
+    print("PASS a fresh hybrid exchange preserves earlier messages and attachments")
     assert not errors, errors
     ctx.close()

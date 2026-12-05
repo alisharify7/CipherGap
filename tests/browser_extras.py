@@ -28,8 +28,8 @@ with sync_playwright() as p:
     # 1. Key exchange stores a forward-secret ratchet state, not the root key.
     started = action(0, {"action": "start_key_exchange"}); assert started["ok"], started
     pages[1].evaluate("t=>addMessage(t)", pages[0].evaluate("testSent.at(-1)"))
-    pages[1].locator("[data-ciphergap-exchange-action=accept]").click(); pages[1].wait_for_function('testSent.some(t=>t.startsWith("start exchange ack:"))')
-    pages[0].evaluate("t=>addMessage(t)", pages[1].evaluate('testSent.find(t=>t.startsWith("start exchange ack:"))'))
+    pages[1].locator("[data-ciphergap-exchange-action=accept]").click(); pages[1].wait_for_function('testSent.some(t=>t.startsWith("cg-hybrid-ack:"))')
+    pages[0].evaluate("t=>addMessage(t)", pages[1].evaluate('testSent.find(t=>t.startsWith("cg-hybrid-ack:"))'))
     stored = worker.evaluate("async keys=>{for(let i=0;i<200;i++){const s=await chrome.storage.local.get(keys);if(keys.every(k=>s[k]))return s;await new Promise(r=>setTimeout(r,25))}throw Error('no keys')}", keys)
     assert all(str(stored[k]).startswith("cgfs1:") for k in keys), stored
     for i in (0, 1): assert action(i, {"action": "mark_key_verified", "nonce": started["nonce"]})["ok"]

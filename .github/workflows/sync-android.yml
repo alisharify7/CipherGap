@@ -31,7 +31,7 @@ jobs:
           source_sha=$(git rev-parse --short origin/main)
           git fetch origin android
           git checkout -B android origin/android
-          git restore --source=origin/main --staged --worktree -- CipherGap tools/build_extension.py 'tests/*.test.js'
+          git restore --source=origin/main --staged --worktree -- AGENTS.md CipherGap tools/build_extension.py 'tests/*.test.js' tests/browser_android.py
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
       - name: Validate shared behavior, packages and Android build
         run: |

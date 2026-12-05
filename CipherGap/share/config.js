@@ -71,6 +71,23 @@
         crypto_profile: ecdh_p256_sha256_v1.id,
         message_codec: cgp_v2.id
     });
+    const hybrid_sas_v2 = Object.freeze({
+        id: "hybrid_sas_v2", hash_algorithm: "SHA-256", sas_entropy_bits: 60
+    });
+    const exchange_hybrid_v2 = Object.freeze({
+        id: "exchange_hybrid_v2",
+        start_prefix: "cg-hybrid-start:",
+        ack_prefix: "cg-hybrid-ack:",
+        sas_prefix: "cg-hybrid-sas",
+        separator: "|",
+        nonce_hex_length: 32,
+        start_bytes: 1249,
+        ack_bytes: 1185,
+        sas_digits: 18,
+        fingerprint_hex_length: 32,
+        crypto_profile: hybrid_sas_v2.id,
+        message_codec: cgp_v2.id
+    });
     const cgpe_v1 = Object.freeze({
         id: "cgpe_v1",
         magic: "CGPE",
@@ -104,10 +121,11 @@
             codecs: Object.freeze({ [cgp_v1.id]: cgp_v1, [cgp_v2.id]: cgp_v2 })
         }),
         exchange: Object.freeze({
-            write_codec: exchange_legacy_v1.id,
+            write_codec: exchange_hybrid_v2.id,
             legacy_codec: exchange_legacy_v1.id,
             codecs: Object.freeze({
-                [exchange_legacy_v1.id]: exchange_legacy_v1
+                [exchange_legacy_v1.id]: exchange_legacy_v1,
+                [exchange_hybrid_v2.id]: exchange_hybrid_v2
             })
         }),
         file: Object.freeze({
@@ -118,7 +136,8 @@
             profiles: Object.freeze({
                 [aes_gcm_sha256_v1.id]: aes_gcm_sha256_v1,
                 [hkdf_aes_gcm_v2.id]: hkdf_aes_gcm_v2,
-                [ecdh_p256_sha256_v1.id]: ecdh_p256_sha256_v1
+                [ecdh_p256_sha256_v1.id]: ecdh_p256_sha256_v1,
+                [hybrid_sas_v2.id]: hybrid_sas_v2
             })
         })
     });

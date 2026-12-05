@@ -214,7 +214,7 @@ function build_sas_message(
     expiresAt = null
 ) {
     const format = get_exchange_codec(codecOrId);
-    if (!format) {
+    if (!format || format.start_bytes) {
         throw new Error("Unsupported key-exchange codec.");
     }
     return [format.sas_prefix, sas, fingerprint].join(format.separator) + exchange_expiry_suffix(expiresAt, format.separator);
@@ -376,7 +376,8 @@ function validate_strict_exchange_match(text, format, parsed) {
 
     if (parsed.type === "start" || parsed.type === "ack") {
         const noncePattern = new RegExp(`^[a-f0-9]{${format.nonce_hex_length}}$`, "i");
-        const validPublicKey =
+        const bytes = parsed.type === "start" ? format.start_bytes : format.ack_bytes;
+        const validPublicKey = bytes ? parsed.expiresAt && is_canonical_exchange_payload(parsed.publicKeyB64, bytes) :
             parsed.publicKeyB64.length >= format.public_key_min_length &&
             parsed.publicKeyB64.length <= format.public_key_max_length &&
             parsed.publicKeyB64.length % 4 === 0 &&
@@ -398,6 +399,7 @@ function validate_strict_exchange_match(text, format, parsed) {
         };
     }
 
+    if (format.start_bytes) return null;
     const expectedFieldCount = parsed.expiresAt ? 4 : 3;
     const actualFieldCount = normalize_exchange_text(text)
         .split(format.separator)
@@ -418,6 +420,14 @@ function validate_strict_exchange_match(text, format, parsed) {
         protocolText: build_sas_message(parsed.sas, fingerprint, format, parsed.expiresAt ?? null),
         signature: `sas:${parsed.sas}:${fingerprint}`
     };
+}
+
+function is_canonical_exchange_payload(text, bytes) {
+    if (text.length !== Math.ceil(bytes / 3) * 4) return false;
+    try {
+        const decoded = atob(text);
+        return decoded.length === bytes && btoa(decoded) === text;
+    } catch { return false; }
 }
 
 globalThis.CipherGapShared.protocol = Object.freeze({
@@ -443,6 +453,7 @@ globalThis.CipherGapShared.protocol = Object.freeze({
     contains_exchange_marker,
     is_valid_sas,
     is_valid_fingerprint,
+    is_canonical_exchange_payload,
     format_protocol_digits,
     speak_protocol_digits,
     format_protocol_fingerprint

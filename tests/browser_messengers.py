@@ -31,10 +31,9 @@ try:
    assert pages[0].locator(editor).inner_text()=='retain this unsent draft'
    request=pages[0].evaluate('testSent.at(-1)');pages[1].evaluate('s=>addMessage(s)',request)
    pages[1].locator('[data-ciphergap-exchange-action=accept]').wait_for(state='visible');pages[1].locator('[data-ciphergap-exchange-action=accept]').click()
-   pages[1].wait_for_function('testSent.some(s=>s.startsWith("start exchange ack:"))')
-   ack=pages[1].evaluate('testSent.find(s=>s.startsWith("start exchange ack:"))');pages[0].evaluate('s=>addMessage(s)',ack)
+   pages[1].wait_for_function('testSent.some(s=>s.startsWith("cg-hybrid-ack:"))')
+   ack=pages[1].evaluate('testSent.find(s=>s.startsWith("cg-hybrid-ack:"))');pages[0].evaluate('s=>addMessage(s)',ack)
    keynames=[c['storageKey'] for c in contexts]
-   pages[0].wait_for_function('testSent.some(s=>s.startsWith("cg-sas|"))')
    stored=worker.evaluate('async keys=>{for(let i=0;i<100;i++){const s=await chrome.storage.local.get(keys);if(s[keys[0]]&&s[keys[1]])return s;await new Promise(r=>setTimeout(r,25));}throw new Error("Peer did not persist its derived key");}',keynames+['exchange_status_'+k for k in keynames])
    assert stored[keynames[0]]==stored[keynames[1]]
    assert stored['exchange_status_'+keynames[0]]['sas']==stored['exchange_status_'+keynames[1]]['sas']
@@ -166,7 +165,7 @@ try:
    pages[1].evaluate('s=>addMessage(s)',expired);pages[1].wait_for_selector('.ciphergap-chat-card--expired')
    pages[1].screenshot(path='/tmp/ciphergap-'+platform+'-fixture.png',full_page=True)
    assert not errors,errors
-   print('PASS',platform,'native send + retained draft, two-party ECDH/SAS, natural bubble widths, native emoji and encrypted PNG/WebM stickers, exact sticker download, strict native timestamp handling, ordinary/encrypted upload, image/audio/video playback + exact manual/automatic downloads, history/outgoing exclusion, abandoned secure selection, expiry and pause',flush=True)
+   print('PASS',platform,'native send + retained draft, two-party hybrid ML-KEM/P-256 exchange, natural bubble widths, native emoji and encrypted PNG/WebM stickers, exact sticker download, strict native timestamp handling, ordinary/encrypted upload, image/audio/video playback + exact manual/automatic downloads, history/outgoing exclusion, abandoned secure selection, expiry and pause',flush=True)
    for page in pages:page.close()
   ctx.close()
 finally:shutil.rmtree(profile,ignore_errors=True)

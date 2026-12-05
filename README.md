@@ -21,7 +21,7 @@ CipherGap is a **Chrome/Firefox extension** and an **Android app** that adds an 
 ## Why CipherGap
 
 * **Stay in your messenger:** keep using Bale, Eitaa, Telegram Web A, Rubika or Soroush Plus; there is no separate chat app to move to.
-* **Keys stay with you:** per-chat keys are created on your device by ECDH key exchange with a six-digit code to compare. There is no CipherGap server or cloud processing.
+* **Keys stay with you:** both clients derive per-chat keys locally and display a code to compare. There is no CipherGap server or cloud processing.
 * **Encrypts what matters:** messages, emoji, stickers and files (images, audio and video preview inside the chat after decryption).
 * **Moves with you:** password-encrypted backups and offline key QR codes work between desktop and Android.
 * **Open to review:** all source is public.
@@ -37,7 +37,7 @@ A 34-second walkthrough of shipped behaviour: Alice sets up a secure chat, Bob a
 ## Quick start
 
 1. **Install** on both sides: the [Chrome/Edge/Brave or Firefox ZIP](#downloads--desktop-182--android-014), or the Android APK. Then open your messenger's web version.
-2. **Set up a secure chat:** open a conversation, open CipherGap's **Security** page and choose **Set up secure chat**. Your partner accepts the request in the chat; compare the six-digit code over a trusted channel and mark the key verified.
+2. **Set up a secure chat:** open a conversation, open CipherGap's **Security** page and choose **Set up secure chat**. Your partner accepts the request in the chat. Compare the verification code over a trusted channel and mark the key verified.
 3. **Send:** write your message and press the injected **Encrypt** button (or **Encrypted file** for attachments). Your partner clicks **Decrypt** or **Open**.
 
 ## Supported messengers
@@ -56,7 +56,7 @@ WhatsApp is still in development.
 
 **Security**
 * AES-256-GCM message and attachment encryption, performed in the browser or app
-* ECDH P-256 key exchange with a six-digit SAS verification step, in-chat accept/decline controls and a 15-minute exchange deadline
+* Local key exchange with a verification code, in-chat accept/decline controls and a 15-minute exchange deadline
 * Persistent peer-fingerprint change warnings (TOFU)
 * Manifest V3 with no external servers or cloud processing
 
@@ -193,10 +193,16 @@ install, package and sign the extension through Firefox Add-ons (AMO).
 1. Open a conversation in [Bale Web](https://web.bale.ai/), [Eitaa Web](https://web.eitaa.com/), [Telegram Web A](https://web.telegram.org/a/), [Rubika Web](https://web.rubika.ir/) or [Soroush Plus Web](https://web.splus.ir/). Eitaa accepts numeric IDs (`#333000`) and usernames (`#@mralizohdi`) in the URL hash. Telegram and Soroush use numeric chat IDs; Rubika uses its opaque `#c=<chat-id>` route.
 2. Open CipherGap's **Security** page and choose **Set up secure chat**.
 3. The other participant clicks **Accept request** on the request in the chat. Replacing an existing key requires an additional confirmation.
-4. Within 15 minutes of sending the request, compare the six-digit code over a trusted channel, then mark the key verified on both sides. Request expiry does not delete existing chat keys.
+4. Within 15 minutes of sending the request, compare the verification code displayed in **Security** over a trusted channel, then mark the key verified on both sides. Request expiry preserves the existing chat key.
 5. Use the injected **Encrypt** button to send an encrypted message. Use **Encrypted file** to send `.cgpe` attachments. The messenger’s ordinary attachment picker sends ordinary files.
 
 A manually shared key is available under **Settings → Advanced**, but it remains marked unverified.
+
+### Post-quantum key exchange in the development build
+
+New one-to-one exchanges and new groups use hybrid ML-KEM-768 + P-256 by default. Both participants need a build that supports the new exchange. For one-to-one chats with an older client, **Security → Advanced setup → Start legacy key exchange** explicitly selects P-256 only. The hybrid verification code has 18 digits and appears locally in CipherGap.
+
+Run a new exchange to protect future messages in an existing one-to-one chat. Existing groups can keep using their old keys or create a new post-quantum group invitation and have members rejoin. Compare the displayed creator and member fingerprints over a trusted channel before joining or approving. AES-256-GCM still encrypts messages and files. Retained keys can open earlier messages and files on the same device, subject to key retention. A new exchange cannot protect ciphertext already recorded under an older key.
 
 Encrypted messages end with a Persian installation guide and both GitHub and the installation website links.
 CipherGap hides this guide in the conversation while enabled and shows it again

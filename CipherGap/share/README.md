@@ -22,7 +22,7 @@ are migrated incrementally.
 - `crypto.js` encrypts and decrypts v2 text and self-destructing messages and reads legacy v1 messages. Its byte views avoid constructor lookups that Firefox blocks in content scripts.
 - `group_protocol.js` builds and verifies the group invitation, key delivery and rotation packets.
 - `file_crypto.js` owns the CGPE container and file encryption/decryption.
-- `dh_crypto.js` owns P-256 ECDH, shared-secret derivation, SAS, and fingerprints.
+- `post_quantum.js` wraps the vendored ML-KEM-768/P-256 hybrid KEM and binds key confirmation to the exchange transcript. `dh_crypto.js` owns legacy P-256 ECDH, SAS, and fingerprints.
 - `messenger_adapter.js` owns adapter registration and chat-context resolution.
 - `file_viewer.js` / `.css` own a native accessible dialog, raster image previews,
   audio/video controls, safe MIME normalization, original downloads, inline sticker media and Blob URL cleanup.
@@ -86,10 +86,11 @@ Add an immutable codec entry under `formats.<type>.codecs` in `config.js`, then
 point that type's `write_codec` at the new entry. Never edit or remove an old
 codec merely to change what is written: the codec registry is also the reader
 registry. Keep CGP v1, CGPE v1, their crypto profile, and the legacy exchange
-strings readable. Every exchange codec must name both its ECDH derivation
-profile and the message codec used for encrypted confirmations. The exchange
+strings readable. Every exchange codec names its crypto profile and the message
+codec used for encrypted confirmations. The exchange
 controller carries the matched codec ID through pending and stored state so a
-legacy request receives a legacy ACK, SAS, and confirmation. Update
+legacy request receives a legacy ACK, SAS, and confirmation. Hybrid verification
+codes are derived independently and displayed only in CipherGap. Update
 `tests/shared_core.test.js` with fixed old and new golden vectors.
 
 Messenger host permissions and content-script matches remain explicit Chrome

@@ -24,9 +24,8 @@ try:
    # Native events, two independent chat keys, inline acceptance and SAS.
    started=action(0,{'action':'start_key_exchange'});assert started['ok'],(started,pages[0].evaluate('()=>({editor:document.querySelector("[contenteditable=true]").innerText,labels:[...document.querySelectorAll("button[aria-label]")].map(e=>e.getAttribute("aria-label")),sent:testSent})'))
    pages[1].evaluate('text=>addMessage(text)',pages[0].evaluate('testSent.at(-1)'))
-   pages[1].locator('[data-ciphergap-exchange-action=accept]').click();pages[1].wait_for_function('testSent.some(t=>t.startsWith("start exchange ack:"))')
-   pages[0].evaluate('text=>addMessage(text)',pages[1].evaluate('testSent.find(t=>t.startsWith("start exchange ack:"))'))
-   pages[0].wait_for_function('testSent.some(t=>t.startsWith("cg-sas|"))')
+   pages[1].locator('[data-ciphergap-exchange-action=accept]').click();pages[1].wait_for_function('testSent.some(t=>t.startsWith("cg-hybrid-ack:"))')
+   pages[0].evaluate('text=>addMessage(text)',pages[1].evaluate('testSent.find(t=>t.startsWith("cg-hybrid-ack:"))'))
    keys=[c['storageKey'] for c in contexts]
    stored=worker.evaluate('async keys=>{for(let i=0;i<100;i++){const s=await chrome.storage.local.get(keys);if(keys.every(k=>s[k]))return s;await new Promise(r=>setTimeout(r,25))}throw Error("Keys not saved")}',keys)
    assert stored[keys[0]]==stored[keys[1]]
@@ -56,7 +55,7 @@ try:
    sid=pages[1].evaluate('t=>addMessage(t)',expired);r=row(pages[1],sid);r.locator('[data-ciphergap-exchange-action=accept]').wait_for();r.locator('.ciphergap-chat-card--expired').wait_for(timeout=10000);assert not r.locator('.ciphergap-chat-card__actions').is_visible()
    assert worker.evaluate('key=>chrome.storage.local.get(key)',keys[1])[keys[1]]==stored[keys[1]]
    assert not errors,errors
-   print('PASS',platform,'two-party ECDH/SAS, inline acceptance/expiry, native encrypted text/emoji/files, exact download, aligned desktop/mobile toolbar, isolated kernel and pause/resume',flush=True)
+   print('PASS',platform,'two-party hybrid ML-KEM/P-256 exchange, inline acceptance/expiry, native encrypted text/emoji/files, exact download, aligned desktop/mobile toolbar, isolated kernel and pause/resume',flush=True)
    for page in pages:page.close()
   ctx.close()
 finally:shutil.rmtree(profile,ignore_errors=True)

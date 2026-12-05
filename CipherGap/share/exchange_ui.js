@@ -24,7 +24,7 @@ function create_exchange_chat_card(parsed, signature, options) {
     card.dataset.ciphergapProtocolKind = parsed.type;
     card.dataset.ciphergapProtocolSignature = signature;
     card.appendChild(create_chat_card_heading(
-        isStart ? "Key exchange request" : "Key exchange response"
+        isStart ? (options.hybrid ? "Post-quantum key exchange" : "Legacy key exchange with P-256 only") : "Key exchange response"
     ));
 
     const meta = document.createElement("span");
@@ -90,7 +90,7 @@ function update(cards, state) {
         let text;
         if (expired) text = 'Key exchange code expired. Request a new exchange.';
         else if (card.dataset.ciphergapResponse === 'declined') text = 'Key exchange request declined.';
-        else if (current && status.status === 'complete') text = status.trustState === 'verified' ? 'Key verified.' : 'Key exchanged. Compare the six-digit code before verifying.';
+        else if (current && status.status === 'complete') text = status.trustState === 'verified' ? 'Key verified.' : 'Key exchanged. Open CipherGap to compare the verification code.';
         else if (current && status.status === 'incoming') text = card.dataset.ciphergapReplaceConfirmed === 'true'
             ? 'Accepting replaces the current key. Older messages may need the previous key.' : 'Accept only if you expected this key exchange.';
         else if (current && status.status === 'waiting') text = 'Waiting for your partner to accept.';
