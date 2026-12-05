@@ -23,7 +23,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-server = http.server.ThreadingHTTPServer(
+class FixtureServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 64
+
+
+server = FixtureServer(
     ("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))
 )
 threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -66,8 +70,8 @@ try:
             page.locator("#language-select").select_option("en")
             assert page.locator("html").get_attribute("dir") == "ltr"
             assert page.locator("#hero-title").inner_text() == "Encrypt messages and files\nin the same chat."
-            assert page.locator("#upcoming-title").inner_text() == "Desktop 1.8.2\nBrowser fixes"
-            assert "Firefox can open version 2" in page.locator("#upcoming .section-heading").inner_text()
+            assert page.locator("#upcoming-title").inner_text() == "Desktop 1.9.0\nPost-quantum key exchange"
+            assert "ML-KEM-768 + P-256" in page.locator("#upcoming .section-heading").inner_text()
             assert "Encrypted group chats" in page.locator(".upcoming-grid").inner_text()
             assert not page.evaluate(UNTRANSLATED), page.evaluate(UNTRANSLATED)
             assert page.evaluate("document.fonts.check('14px Inter')")

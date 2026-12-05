@@ -1,16 +1,18 @@
 {
-  "desktop_version": "1.8.2",
-  "desktop_commit": "e5b21b0581b88c75069a8b81b5dea3a5f89f8b9b",
+  "desktop_version": "1.9.0",
+  "desktop_commit": "6985319ad076a3d13288922ea0849e80a9b1ce59",
   "android_version": "0.1.4",
   "android_commit": "cee859f01bbda263a3b5002d6ec9664f0045ddea",
   "android_build": "signed release APK, versionCode 6, minSdk 26, targetSdk 36, app/WebView debugging disabled; requires a compatible isolated-world WebView",
   "files": {
     "ciphergap-1.8.2-chrome.zip": "6c54dc2d18067e0f88ac4d0978bc20d006d22a6a66239a8bd7039ac9c2b0f636",
     "ciphergap-1.8.2-firefox.zip": "ef9ccb311a53f9742b3a284c49c2e95bc228ed8449c7cef375529c63c755a1b4",
+    "ciphergap-1.9.0-chrome.zip": "ec84d102460fc195c05fe4ffab8660b23c2d25d624d6f1fd7ae0284df89f135d",
+    "ciphergap-1.9.0-firefox.zip": "1af3a07eee4bf1be25fd2387d3b1604629475288fe2e737c80f840f21b68c862",
     "ciphergap-android-0.1.3-debug.apk": "eca8421001cfbbd06fd925522d006d98f83d6676cc6f19d91d99f26fc44cb088",
     "ciphergap-android-0.1.4.apk": "aa3b8379680f2d0b7dfe246e31e43c706166c17c4f4a6e68ce8b91fef85148d3"
   },
-  "desktop_release": "https://github.com/alisharify7/CipherGap/releases/tag/v1.8.2",
+  "desktop_release": "https://github.com/alisharify7/CipherGap/releases/tag/v1.9.0",
   "android_release": "https://github.com/alisharify7/CipherGap/releases/tag/android-v0.1.4",
   "android_signing_certificate_sha256": "62eec94b261348313fd379124c7e118ac126878eff5062cfae00ba0edeae9718",
   "legacy_android_debug_commit": "1abaab329f50ae353ddcd11977efb97336f50343",

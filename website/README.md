@@ -7,13 +7,13 @@ Fonts and screenshots are bundled. The page follows the system light/dark
 setting (with a manual toggle saved locally), is styled by a single `style.css`
 (calm light/dark tokens shared with the extension popup), embeds a self-hosted demo video (`media/`, recorded
 against local mock pages by `docs/demo/record_demo.py` on `main`). The release
-section explains the latest desktop fixes and when earlier features shipped.
+section explains the latest desktop release and when earlier features shipped.
 No third-party scripts or trackers are used.
 
 ## Downloads
 
-Desktop 1.8.2 provides Chrome/Chromium/Edge/Brave and Firefox packages.
-It fixes Firefox v2 message decryption and security label overflow in narrow chats.
+Desktop 1.9.0 provides Chrome/Chromium/Edge/Brave and Firefox packages.
+New exchanges and groups default to hybrid ML-KEM-768 + P-256.
 Android 0.1.4 provides a production-signed release APK with debugging disabled.
 The website mirrors the exact GitHub release assets and links to both releases.
 `downloads/provenance.json` records source commits, release URLs, the production
