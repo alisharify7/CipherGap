@@ -74,8 +74,8 @@ try:
   start=action(0,{'action':'start_key_exchange'});m.switch_to_window(handles[0]);request=js('return testSent.at(-1)')
   m.switch_to_window(handles[1]);js('addMessage(arguments[0]);',[request]);poll(lambda:js('const b=document.querySelector("[data-ciphergap-exchange-action=accept]");return b && !b.hidden && !b.disabled && b.getClientRects().length>0;'),bool)
   m.find_element(By.CSS_SELECTOR,'[data-ciphergap-exchange-action=accept]').click()
-  ack=poll(lambda:js('return testSent.find(s=>s.startsWith("start exchange ack:"));'),bool)
-  m.switch_to_window(handles[0]);js('addMessage(arguments[0]);',[ack]);poll(lambda:js('return testSent.some(s=>s.startsWith("cg-sas|"));'),bool)
+  ack=poll(lambda:js('return testSent.find(s=>s.startsWith("cg-hybrid-ack:"));'),bool)
+  m.switch_to_window(handles[0]);js('addMessage(arguments[0]);',[ack])
   m.switch_to_window(kernel);keys=[c['storageKey'] for c in contexts];stored=poll(lambda:async_js('return browser.storage.local.get(arguments[0]);',[keys+['exchange_status_'+k for k in keys]]),lambda s:all(s.get(k) for k in keys))
   assert stored[keys[0]]==stored[keys[1]] and stored['exchange_status_'+keys[0]]['sas']==stored['exchange_status_'+keys[1]]['sas']
   for i in [0,1]:action(i,{'action':'mark_key_verified','nonce':start['nonce']})
@@ -139,7 +139,7 @@ try:
   js('addAttachment(arguments[0],arguments[1],false);',[encoded,name]);time.sleep(.5);assert not (folder/name).exists()
   js('addAttachment(arguments[0],arguments[1]);',[encoded,name]);poll(lambda:(folder/name).read_bytes() if (folder/name).exists() else None,lambda value:value==data)
   m.switch_to_window(handles[0]);js('document.getElementById("ciphergap-chat-toggle").click();');poll(lambda:js('return document.getElementById("ciphergap-secure-files").disabled;'),bool)
-  print('PASS Firefox',m.session_capabilities['browserVersion'],platform,'two-party ECDH/SAS, natural bubble widths, image-backed emoji, encrypted PNG/WebM stickers and exact downloads, encrypted text, native encrypted upload, image/audio/video playback, exact manual/automatic downloads, history/outgoing exclusion and pause',flush=True)
+  print('PASS Firefox',m.session_capabilities['browserVersion'],platform,'two-party hybrid ML-KEM/P-256 exchange, natural bubble widths, image-backed emoji, encrypted PNG/WebM stickers and exact downloads, encrypted text, native encrypted upload, image/audio/video playback, exact manual/automatic downloads, history/outgoing exclusion and pause',flush=True)
   for handle in handles:m.switch_to_window(handle);m.close()
 finally:
  try:m.quit();del m;gc.collect()

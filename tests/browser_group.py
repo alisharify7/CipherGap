@@ -26,22 +26,23 @@ with sync_playwright() as p:
 
     # Creator opens an invitation (no key existed before).
     r = action(0, {"action": "start_group_invite"}); assert r["ok"], r
-    ids, invite = relay(0, [1, 2], "cg-group-invite|"); assert "|" in invite
+    ids, invite = relay(0, [1, 2], "cg-group-hybrid-invite|"); assert "|" in invite
     own = pages[0].evaluate("t=>addMessage(t)", invite)      # the creator also sees their own bubble
     assert worker.evaluate("k=>chrome.storage.local.get(k).then(s=>s[k])", keys[0]).startswith("cgfs1:")
     # Members see a card, not raw text, and join.
     for i, sid in ((1, ids[0]), (2, ids[1])):
         card = row(i, sid).locator('[data-ciphergap-ui="group-card"]'); card.wait_for()
-        assert "cg-group-invite" not in card.locator("xpath=..").inner_text().split("Secure group")[0]
+        assert "Post-quantum group invitation" in card.inner_text()
+        assert "cg-group-hybrid-invite" not in card.locator("xpath=..").inner_text()
         card.locator("button").click()
-        pages[i].wait_for_function('testSent.some(t=>t.startsWith("cg-group-join|"))')
+        pages[i].wait_for_function('testSent.some(t=>t.startsWith("cg-group-hybrid-join|"))')
     assert row(0, own).locator('[data-ciphergap-ui="group-card"] button').count() == 0 or row(0, own).locator('[data-ciphergap-ui="group-card"] .ciphergap-chat-card__actions').first.is_hidden()
     # Creator sees both join requests and approves only member B.
-    join_b, join_c = [pages[i].evaluate('testSent.findLast(t=>t.startsWith("cg-group-join|"))') for i in (1, 2)]
+    join_b, join_c = [pages[i].evaluate('testSent.findLast(t=>t.startsWith("cg-group-hybrid-join|"))') for i in (1, 2)]
     sb = pages[0].evaluate("t=>addMessage(t)", join_b); sc = pages[0].evaluate("t=>addMessage(t)", join_c)
     approve_b = row(0, sb).locator('[data-ciphergap-ui="group-card"] button'); approve_b.wait_for(); approve_b.click()
-    pages[0].wait_for_function('testSent.some(t=>t.startsWith("cg-group-key|"))')
-    key_b = pages[0].evaluate('testSent.findLast(t=>t.startsWith("cg-group-key|"))')
+    pages[0].wait_for_function('testSent.some(t=>t.startsWith("cg-group-hybrid-key|"))')
+    key_b = pages[0].evaluate('testSent.findLast(t=>t.startsWith("cg-group-hybrid-key|"))')
     # Everyone sees the key message; only B opens it.
     for i in (1, 2): pages[i].evaluate("t=>addMessage(t)", key_b)
     pages[1].wait_for_function(f"1", timeout=1000)
@@ -66,8 +67,8 @@ with sync_playwright() as p:
 
     # Wrong-recipient safety: C approving later still works; replayed key to B is harmless.
     sc_btn = row(0, sc).locator('[data-ciphergap-ui="group-card"] button'); sc_btn.click()
-    pages[0].wait_for_function('testSent.filter(t=>t.startsWith("cg-group-key|")).length===2')
-    key_c = pages[0].evaluate('testSent.findLast(t=>t.startsWith("cg-group-key|"))'); pages[2].evaluate("t=>addMessage(t)", key_c)
+    pages[0].wait_for_function('testSent.filter(t=>t.startsWith("cg-group-hybrid-key|")).length===2')
+    key_c = pages[0].evaluate('testSent.findLast(t=>t.startsWith("cg-group-hybrid-key|"))'); pages[2].evaluate("t=>addMessage(t)", key_c)
     stored_c = worker.evaluate("""async k=>{for(let i=0;i<200;i++){const s=await chrome.storage.local.get(k);if(s[k])return s[k];await new Promise(r=>setTimeout(r,25))}return null}""", keys[2])
     assert stored_c and stored_c.startswith("cgfs1:")
     rc2 = row(2, pages[2].evaluate("t=>addMessage(t)", packet)); rc2.locator(".ciphergap-decrypt-button").click(); rc2.locator(".ciphergap-plaintext").wait_for()
@@ -78,17 +79,13 @@ with sync_playwright() as p:
     import json
     members = json.loads(worker.evaluate("k=>chrome.storage.local.get(k).then(s=>s[k])", keys[0] + "__members"))
     assert members["role"] == "creator" and len(members["members"]) == 2, members
-    fp_c = pages[2].evaluate('testSent.findLast(t=>t.startsWith("cg-group-join|"))')
-    fp_c = worker.evaluate("""async ([k,pub])=>{const e=CipherGapShared?.ecdh;return null}""", [keys[0], fp_c]) if False else None
-    ids_fp = list(members["members"].keys())
-    # find which fingerprint belongs to C by matching the join message's public key
-    pub_c = fp_c_pub = pages[2].evaluate('testSent.findLast(t=>t.startsWith("cg-group-join|"))').split("|")[2]
-    remove_fp = next(fp for fp, m in members["members"].items() if m["publicKeyB64"] == pub_c)
+    remove_fp = row(0, sc).locator('[data-ciphergap-group-type="join"]').get_attribute("data-ciphergap-fingerprint")
+    assert remove_fp in members["members"]
     old_message = packet                                           # sent before the rotation
     before_b = worker.evaluate("k=>chrome.storage.local.get(k).then(s=>s[k])", keys[1])
     r = action(0, {"action": "remove_group_member", "fingerprint": remove_fp}); assert r["ok"], r
-    pages[0].wait_for_function('testSent.some(t=>t.startsWith("cg-group-rekey|"))')
-    rekeys = pages[0].evaluate('testSent.filter(t=>t.startsWith("cg-group-rekey|"))'); assert len(rekeys) == 1, rekeys   # only B remains
+    pages[0].wait_for_function('testSent.some(t=>t.startsWith("cg-group-hybrid-rekey|"))')
+    rekeys = pages[0].evaluate('testSent.filter(t=>t.startsWith("cg-group-hybrid-rekey|"))'); assert len(rekeys) == 1, rekeys   # only B remains
     for i in (1, 2): pages[i].evaluate("t=>addMessage(t)", rekeys[0])
     after_b = worker.evaluate("""async ([k,old])=>{for(let i=0;i<200;i++){const s=await chrome.storage.local.get(k);if(s[k]&&s[k]!==old)return s[k];await new Promise(r=>setTimeout(r,25))}return null}""", [keys[1], before_b])
     assert after_b and after_b != before_b, "member B must switch to the new key"

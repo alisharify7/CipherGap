@@ -58,7 +58,7 @@ try:
  def action(i,data):
   m.switch_to_window(extension_handle)
   return check(async_js('return await browser.tabs.sendMessage(arguments[0],arguments[1]);',[tabs[i],dict(data,expectedStorageKey=contexts[i]['storageKey'])]))
- started=action(0,{'action':'start_key_exchange'});assert started['ok'],started
+ started=action(0,{'action':'start_key_exchange','legacy':True});assert started['ok'],started
  m.switch_to_window(handles[0]);request=script('return testSent.at(-1)');append_message(handles[1],request)
  m.switch_to_window(extension_handle)
  statuskey='exchange_status_'+contexts[1]['storageKey']

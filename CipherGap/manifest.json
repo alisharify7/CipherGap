@@ -69,6 +69,8 @@
         "share/chat_ui.js",
         "share/file_viewer.js",
         "share/stickers.js",
+        "share/vendor/noble-pq.js",
+        "share/post_quantum.js",
         "share/dh_crypto.js",
         "share/protocol.js",
         "share/group_protocol.js",
