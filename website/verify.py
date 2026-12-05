@@ -40,7 +40,7 @@ try:
             page.goto(url)
             assert page.locator("html").get_attribute("lang") == "fa"
             assert page.locator("html").get_attribute("dir") == "rtl"
-            assert page.locator("#hero-title").inner_text().startswith("همان چت همیشگی")
+            assert page.locator("#hero-title").inner_text().startswith("پیام و فایل را رمزگذاری کنید")
             page.evaluate("document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager')")
             page.wait_for_function("() => Array.from(document.images).filter(i => i.getAttribute('src')).every(i => i.complete && i.naturalWidth > 0)")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, "fa overflow")
@@ -65,10 +65,10 @@ try:
                 assert page.locator(".menu-button").get_attribute("aria-expanded") == "false"
             page.locator("#language-select").select_option("en")
             assert page.locator("html").get_attribute("dir") == "ltr"
-            assert page.locator("#hero-title").inner_text() == "Your usual chat.\nWith encryption."
+            assert page.locator("#hero-title").inner_text() == "Encrypt messages and files\nin the same chat."
             assert page.locator("#upcoming-title").inner_text() == "Desktop 1.8.2\nBrowser fixes"
             assert "Firefox can open version 2" in page.locator("#upcoming .section-heading").inner_text()
-            assert "Secure group chats" in page.locator(".upcoming-grid").inner_text()
+            assert "Encrypted group chats" in page.locator(".upcoming-grid").inner_text()
             assert not page.evaluate(UNTRANSLATED), page.evaluate(UNTRANSLATED)
             assert page.evaluate("document.fonts.check('14px Inter')")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, "en overflow")
