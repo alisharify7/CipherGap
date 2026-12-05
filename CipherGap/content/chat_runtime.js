@@ -1346,7 +1346,7 @@ async function decrypt_message_element(
         opened = await CHAT_SHARED_CRYPTO.open_message(currentText, secretKey, cachedCryptoKey);
     } catch (error) {
         // After a group key rotation, older messages open with the previous keys.
-        if (error?.code !== "AUTH_FAILED") throw error;
+        if (!["AUTH_FAILED", "KEY_EXPIRED", "LEGACY_UNAVAILABLE"].includes(error?.code)) throw error;
         opened = await decrypt_with_previous_group_keys(currentText);
         if (!opened) throw error;
     }
@@ -1597,11 +1597,16 @@ async function decrypt_and_present_file(
     automatic = false,
     storageKey = get_storage_key()
 ) {
-    const decrypted = await CHAT_SHARED_FILE_CRYPTO.decrypt_cgpe(
-        encryptedBuffer,
-        secretKey,
-        fileCryptoKey
-    );
+    let decrypted;
+    try { decrypted = await CHAT_SHARED_FILE_CRYPTO.decrypt_cgpe(encryptedBuffer, secretKey, fileCryptoKey); }
+    catch (error) {
+        if (error?.name !== "OperationError" && !["AUTH_FAILED", "KEY_EXPIRED", "LEGACY_UNAVAILABLE"].includes(error?.code)) throw error;
+        for (const previousKey of group_cache.storageKey === storageKey ? group_cache.oldKeys : []) {
+            try { decrypted = await CHAT_SHARED_FILE_CRYPTO.decrypt_cgpe(encryptedBuffer, previousKey); break; }
+            catch { /* Try the next retained key. */ }
+        }
+        if (!decrypted) throw error;
+    }
     await refresh_cg_chat_cache();
     if (storageKey !== get_storage_key() || !cg_cached_enabled || cg_cached_key !== secretKey || statusButton?.isConnected === false) {
         throw new Error("The chat, key or enabled state changed during file decryption.");
@@ -1913,8 +1918,9 @@ function update_chat_exchange_cards() {
     });
 }
 
-function create_exchange_chat_card(parsed, signature) {
+function create_exchange_chat_card(parsed, signature, codecId) {
     return globalThis.CipherGapShared.exchange_ui.create_request(parsed, signature, {
+        hybrid: Boolean(CHAT_SHARED_PROTOCOL.get_exchange_codec(codecId)?.start_bytes),
         readState: () => ({ storageKey: get_storage_key(), enabled: cg_cached_enabled, hasKey: Boolean(cg_cached_key) }),
         onRespond: async (accept, nonce) => { await respond_to_incoming_exchange(accept, nonce); await refresh_cg_chat_cache(true); },
         onError: error => show_ciphergap_notice(error.message, 'error', 7000),
@@ -1974,7 +1980,7 @@ function hide_exchange_protocol_message(messageElement, payload) {
     if (!card) {
         card = parsed.type === "sas"
             ? globalThis.CipherGapShared.exchange_ui.create_code(parsed, signature)
-            : create_exchange_chat_card(parsed, signature);
+            : create_exchange_chat_card(parsed, signature, payload.codecId);
         const timer = document.createElement('span');
         timer.className = 'ciphergap-chat-card__timer';
         timer.dir = 'ltr';

@@ -311,6 +311,7 @@ button.primary-btn { box-shadow: none; }
 .security-view p { font-size: 13px; max-width: 320px; margin-inline: auto; }
 .security-view .security-actions, .security-view .button-row { justify-content: center; }
 .sas-code { margin-inline: auto; }
+.security-card[data-view="sas"] .sas-code--hybrid { font-size: 19px; letter-spacing: 1px; }
 .glass-card.security-card[data-view="sas"] { padding-top: 22px; }
 .security-card[data-view="sas"]::before, .security-card[data-view="sas"]::after { display: none; }
 .security-card[data-view="sas"] .security-card-header { margin-bottom: 8px; }

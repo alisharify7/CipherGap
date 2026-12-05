@@ -160,7 +160,8 @@ async function finalize_exchange(
     privateKey,
     peerPublicKeyB64,
     exchangeCodecId,
-    expiresAt
+    expiresAt,
+    hybridSecret = null
 ) {
     await require_active_exchange(storageKey, nonce, expiresAt);
     const exchangeId = `${storageKey}:${nonce}`;
@@ -189,7 +190,7 @@ async function finalize_exchange(
         // Still allow the exchange but surface the warning
     }
 
-    const sharedSecret = await EXCHANGE_SHARED_ECDH.derive_shared_secret_string(
+    const sharedSecret = hybridSecret ?? await EXCHANGE_SHARED_ECDH.derive_shared_secret_string(
         privateKey,
         peerPublicKeyB64,
         exchangeCodec.id
@@ -255,11 +256,15 @@ async function finalize_exchange(
     }
 
     await require_active_exchange(storageKey, nonce, expiresAt);
+    if (exchangeCodec.start_bytes) {
+        await remember_previous_group_key(storageKey, (await globalThis.CipherGapShared.vault.get([storageKey]))[storageKey]);
+        await require_active_exchange(storageKey, nonce, expiresAt);
+    }
     await globalThis.CipherGapShared.vault.set(storageUpdates);
 
     // Send the SAS code as a chat message so both users can see and verify it
     const adapter = EXCHANGE_SHARED_ADAPTERS.get_active();
-    if (adapter) {
+    if (adapter && !exchangeCodec.start_bytes) {
         const sasMessage = EXCHANGE_SHARED_PROTOCOL.build_sas_message(
             sas,
             fpCheck.fingerprint,
@@ -403,12 +408,13 @@ async function respond_to_incoming_exchange_once(accept, expectedNonce) {
         pending.peerPublicKeyB64 !== publicKeyB64 ||
         pending.codecId !== exchangeCodec.id
     ) {
-        const session = await EXCHANGE_SHARED_ECDH.create_dh_session(
-            exchangeCodec.id
-        );
+        const session = exchangeCodec.start_bytes
+            ? await globalThis.CipherGapShared.pq.answer_exchange(publicKeyB64, nonce, expiresAt)
+            : await EXCHANGE_SHARED_ECDH.create_dh_session(exchangeCodec.id);
         set_pending_exchange(storageKey, nonce, {
             privateKey: session.privateKey,
-            publicKeyB64: session.publicKeyB64,
+            publicKeyB64: session.ackB64 ?? session.publicKeyB64,
+            hybridSecret: session.secret,
             role: "responder",
             peerPublicKeyB64: publicKeyB64,
             expiresAt,
@@ -433,7 +439,8 @@ async function respond_to_incoming_exchange_once(accept, expectedNonce) {
         pending.privateKey,
         publicKeyB64,
         exchangeCodec.id,
-        expiresAt
+        expiresAt,
+        pending.hybridSecret
     );
     await mark_exchange_handled(storageKey, nonce, "start");
     pending_exchanges.delete(`${storageKey}:${nonce}`);
@@ -462,22 +469,22 @@ async function handle_incoming_ack(parsed, storageKey, exchangeCodecId) {
 
     if (pending.expiresAt <= Date.now() || (parsed.expiresAt && parsed.expiresAt !== pending.expiresAt)) return;
 
-    await mark_exchange_handled(storageKey, parsed.nonce, "ack");
-
     if (cancelled_exchanges.has(exchangeId)) {
         pending_exchanges.delete(exchangeId);
         return;
     }
 
-    await finalize_exchange(
-        storageKey,
-        parsed.nonce,
-        pending.privateKey,
-        parsed.publicKeyB64,
-        exchangeCodecId,
-        pending.expiresAt
-    );
-    pending_exchanges.delete(exchangeId);
+    const inFlight = `ack:${exchangeId}`;
+    if (exchange_responses_in_flight.has(inFlight)) return;
+    exchange_responses_in_flight.add(inFlight);
+    try {
+        const hybridSecret = pending.hybridPair
+            ? await globalThis.CipherGapShared.pq.finish_exchange(pending.hybridPair, parsed.publicKeyB64, parsed.nonce, pending.expiresAt)
+            : null;
+        await finalize_exchange(storageKey, parsed.nonce, pending.privateKey, parsed.publicKeyB64, exchangeCodecId, pending.expiresAt, hybridSecret);
+        await mark_exchange_handled(storageKey, parsed.nonce, "ack");
+        pending_exchanges.delete(exchangeId);
+    } finally { exchange_responses_in_flight.delete(inFlight); }
 }
 
 async function handle_incoming_exchange_message(text, sentAt = null) {
@@ -506,7 +513,7 @@ async function handle_incoming_exchange_message(text, sentAt = null) {
 // Initiate exchange
 // =========================
 
-async function start_key_exchange() {
+async function start_key_exchange(legacy = false) {
     const adapter = EXCHANGE_SHARED_ADAPTERS.get_active();
     if (!adapter) {
         throw new Error("No supported messenger detected on this page.");
@@ -529,13 +536,20 @@ async function start_key_exchange() {
         throw new Error("Finish or cancel the current key exchange before starting another one.");
     }
 
-    const session = await EXCHANGE_SHARED_ECDH.create_dh_session();
+    const registry = globalThis.CipherGapShared.formats.exchange;
+    const hybridPair = legacy ? null : globalThis.CipherGapShared.pq.generate_keypair();
+    const session = hybridPair ? {
+        publicKeyB64: hybridPair.publicKeyB64,
+        nonce: EXCHANGE_SHARED_ECDH.generate_exchange_nonce(registry.write_codec),
+        codecId: registry.write_codec
+    } : await EXCHANGE_SHARED_ECDH.create_dh_session(registry.legacy_codec);
     await require_ciphergap_enabled(storageKey);
     if (get_storage_key() !== storageKey) throw new Error("The active chat changed. Start the exchange again.");
     const expiresAt = Date.now() + EXCHANGE_TIMEOUT_MS;
 
     set_pending_exchange(storageKey, session.nonce, {
         privateKey: session.privateKey,
+        hybridPair,
         role: "initiator",
         expiresAt,
         codecId: session.codecId
@@ -560,7 +574,13 @@ async function start_key_exchange() {
         session.codecId,
         expiresAt
     );
-    await adapter.send_message(startMessage, { storageKey });
+    try { await adapter.send_message(startMessage, { storageKey }); }
+    catch (error) {
+        pending_exchanges.delete(`${storageKey}:${session.nonce}`);
+        const latest = (await chrome.storage.local.get([statusKey]))[statusKey];
+        if (latest?.nonce === session.nonce && latest.status === "waiting") await chrome.storage.local.remove(statusKey);
+        throw error;
+    }
 
     // Mark our own start nonce as handled so that on page refresh, the
     // scanner doesn't see our old start message and re-respond to ourselves.
@@ -781,7 +801,7 @@ function init_key_exchange_listener() {
             return true;
         }
         if (message.action === "start_key_exchange") {
-            start_key_exchange()
+            start_key_exchange(message.legacy === true)
                 .then((result) => sendResponse({ ok: true, ...result }))
                 .catch((error) => sendResponse({ ok: false, error: error.message }));
             return true;

@@ -20,7 +20,7 @@ function harness() {
             async remove(keys) { for (const key of typeof keys === 'string' ? [keys] : keys) delete state[key]; }
         } } }
     });
-    for (const file of ['share/namespace.js','share/config.js','share/encoding.js','share/crypto.js','share/dh_crypto.js','share/protocol.js','share/messenger_adapter.js','content/storage.js','content/key_exchange.js']) {
+    for (const file of ['share/namespace.js','share/config.js','share/encoding.js','share/crypto.js','share/vendor/noble-pq.js','share/post_quantum.js','share/dh_crypto.js','share/protocol.js','share/messenger_adapter.js','content/storage.js','content/key_exchange.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname,'../CipherGap',file),'utf8'),context);
     }
     context.CipherGapShared.messenger_adapters.register('bale', {
@@ -34,14 +34,15 @@ function harness() {
 
 test('incoming requests expire from sending time and cannot be reopened or accepted', async () => {
     const h = harness(), p = h.context.CipherGapShared.protocol;
-    const session = await h.context.CipherGapShared.ecdh.create_dh_session();
+    const session = h.context.CipherGapShared.pq.generate_keypair();
+    const nonce = h.context.CipherGapShared.ecdh.generate_exchange_nonce();
     const expiry = h.now() + 15 * 60 * 1000;
-    const message = p.build_start_exchange_message(session.nonce, session.publicKeyB64, null, expiry);
+    const message = p.build_start_exchange_message(nonce, session.publicKeyB64, null, expiry);
     h.advance(10 * 60 * 1000);
     await h.context.handle_incoming_exchange_message(message);
     assert.equal(h.state[h.statusKey].expiresAt, expiry);
     h.advance(5 * 60 * 1000);
-    await assert.rejects(h.context.respond_to_incoming_exchange(true, session.nonce), /pending|expired/);
+    await assert.rejects(h.context.respond_to_incoming_exchange(true, nonce), /pending|expired/);
     await h.context.handle_incoming_exchange_message(message);
     assert.equal(h.state[h.statusKey], undefined);
     assert.equal(h.state[h.key], undefined);
@@ -52,13 +53,16 @@ test('late and changed-deadline ACKs never replace the existing chat key', async
     const h = harness(), p = h.context.CipherGapShared.protocol;
     h.state[h.key] = 'keep-existing-key';
     const outgoing = await h.context.start_key_exchange();
-    const peer = await h.context.CipherGapShared.ecdh.create_dh_session();
     const expiry = h.state[h.statusKey].expiresAt;
-    const altered = p.build_ack_exchange_message(outgoing.nonce, peer.publicKeyB64, null, expiry + 1);
+    const request = p.parse_strict_exchange_message(h.sent[0]);
+    const peer = await h.context.CipherGapShared.pq.answer_exchange(request.parsed.publicKeyB64, outgoing.nonce, expiry);
+    const legacy = p.build_ack_exchange_message(outgoing.nonce, 'A'.repeat(88), 'exchange_legacy_v1', expiry);
+    await h.context.handle_incoming_exchange_message(legacy);
+    const altered = p.build_ack_exchange_message(outgoing.nonce, peer.ackB64, null, expiry + 1);
     await h.context.handle_incoming_exchange_message(altered);
     assert.equal(h.state[h.key], 'keep-existing-key');
     h.advance(15 * 60 * 1000);
-    const late = p.build_ack_exchange_message(outgoing.nonce, peer.publicKeyB64, null, expiry);
+    const late = p.build_ack_exchange_message(outgoing.nonce, peer.ackB64, null, expiry);
     await h.context.handle_incoming_exchange_message(late);
     assert.equal(h.state[h.key], 'keep-existing-key');
     assert.equal(h.state[h.statusKey].status, 'waiting');
@@ -80,7 +84,7 @@ test('SAS verification expires at the original deadline without deleting the key
 test('legacy requests use Bale sending time; malformed timed packets are rejected', async () => {
     const h = harness(), p = h.context.CipherGapShared.protocol;
     const session = await h.context.CipherGapShared.ecdh.create_dh_session();
-    const legacy = p.build_start_exchange_message(session.nonce, session.publicKeyB64);
+    const legacy = p.build_start_exchange_message(session.nonce, session.publicKeyB64, session.codecId);
     await h.context.handle_incoming_exchange_message(legacy, h.now() - 900000);
     assert.equal(h.state[h.statusKey], undefined);
     assert.equal(p.parse_strict_exchange_message(legacy + '|never'), null);

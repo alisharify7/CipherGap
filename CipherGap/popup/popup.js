@@ -39,6 +39,8 @@ const sasFingerprint = document.getElementById("sasFingerprint");
 const sasWarning = document.getElementById("sasWarning");
 
 const exchangeBtn = document.getElementById("exchangeBtn");
+const legacyExchangeBtn = document.getElementById("legacyExchangeBtn");
+const incomingExchangeMode = document.getElementById("incomingExchangeMode");
 const resumeSasBtn = document.getElementById("resumeSasBtn");
 const cancelExchangeBtn = document.getElementById("cancelExchangeBtn");
 const acceptExchangeBtn = document.getElementById("acceptExchangeBtn");
@@ -586,6 +588,7 @@ function render_sas_data(state) {
         : "——— ———";
 
     sasCode.textContent = formattedCode;
+    sasCode.classList.toggle("sas-code--hybrid", rawCode.length > 6);
     sasCodeAccessible.textContent = hasCode
         ? `SAS verification code ${globalThis.CipherGapShared.protocol.speak_protocol_digits(rawCode)}`
         : "SAS verification code unavailable";
@@ -690,6 +693,7 @@ function render_action_availability() {
         is_button_busy(sasMismatchBtn);
 
     exchangeBtn.disabled = !ready || exchangeActive || is_button_busy(exchangeBtn);
+    legacyExchangeBtn.disabled = exchangeBtn.disabled || is_button_busy(legacyExchangeBtn);
     replaceKeyBtn.disabled = !ready || !currentSecretKey || exchangeActive || is_button_busy(replaceKeyBtn);
     cancelExchangeBtn.disabled = !ready ||
         currentExchangeStatus?.status !== "waiting" ||
@@ -790,6 +794,10 @@ function render_popup() {
 
     if (state.view === "incoming") {
         incomingFingerprint.textContent = currentExchangeStatus?.fingerprint || "Not available yet";
+        const shared = globalThis.CipherGapShared;
+        const codec = shared.protocol.get_exchange_codec(currentExchangeStatus?.codecId ?? shared.formats.exchange.legacy_codec);
+        incomingExchangeMode.textContent = codec?.start_bytes
+            ? "Post-quantum key exchange" : "Legacy key exchange with P-256 only";
     }
 
     render_sas_data(state);
@@ -1437,6 +1445,7 @@ function wait_for_exchange_complete(key, timeoutMs = EXCHANGE_WAIT_TIMEOUT_MS) {
 
 async function handle_start_exchange(event) {
     const triggerButton = event?.currentTarget || exchangeBtn;
+    const legacy = triggerButton === legacyExchangeBtn;
 
     if (!can_manage_chat()) {
         set_status(
@@ -1447,6 +1456,11 @@ async function handle_start_exchange(event) {
     }
 
     const keyBeforeConfirmation = currentSecretKey;
+    if (legacy && !await show_confirmation({
+        title: "Start a legacy key exchange?",
+        message: "Use this only when your partner has an older CipherGap version. This exchange uses P-256 only.",
+        confirmLabel: "Use legacy exchange"
+    })) return;
     if (currentSecretKey) {
         const shouldReplace = await show_confirmation({
             title: "Replace the current key?",
@@ -1474,7 +1488,7 @@ async function handle_start_exchange(event) {
     expiredPendingNotice = false;
 
     try {
-        const response = await send_tab_message({ action: "start_key_exchange" });
+        const response = await send_tab_message({ action: "start_key_exchange", legacy });
         if (!response?.ok) {
             throw new Error(response?.error || "The key exchange could not start.");
         }
@@ -1886,6 +1900,7 @@ copyKeyBtn.addEventListener("click", () => {
 
 clearKeyBtn.addEventListener("click", handle_clear_key);
 exchangeBtn.addEventListener("click", handle_start_exchange);
+legacyExchangeBtn.addEventListener("click", handle_start_exchange);
 replaceKeyBtn.addEventListener("click", handle_start_exchange);
 cancelExchangeBtn.addEventListener("click", handle_cancel_exchange);
 acceptExchangeBtn.addEventListener("click", () => handle_incoming_response(true));

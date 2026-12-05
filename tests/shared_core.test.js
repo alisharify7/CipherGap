@@ -152,14 +152,15 @@ test("notice-bearing messages still decrypt and reject altered ciphertext", asyn
     await assert.rejects(crypto.decrypt_message(protocol.parse_ciphergap_packet(packet).data, "wrong-key"));
 });
 
-test("exchange messages use one canonical codec", () => {
+test("legacy exchange messages keep their canonical wire format", () => {
     const protocol = globalThis.CipherGapShared.protocol;
     const nonce = "0123456789abcdef0123456789abcdef";
     const publicKey = "A".repeat(88);
 
-    const start = protocol.build_start_exchange_message(nonce, publicKey);
-    const ack = protocol.build_ack_exchange_message(nonce, publicKey);
-    const sas = protocol.build_sas_message("357943", "F4307BF2");
+    const legacy = globalThis.CipherGapShared.formats.exchange.legacy_codec;
+    const start = protocol.build_start_exchange_message(nonce, publicKey, legacy);
+    const ack = protocol.build_ack_exchange_message(nonce, publicKey, legacy);
+    const sas = protocol.build_sas_message("357943", "F4307BF2", legacy);
 
     assert.equal(start, `start exchange key: ${nonce}|${publicKey}`);
     assert.equal(ack, `start exchange ack: ${nonce}|${publicKey}`);
@@ -414,6 +415,8 @@ test("manifest loads shared utilities before runtime and adapter code", () => {
         "share/chat_ui.js",
         "share/file_viewer.js",
         "share/stickers.js",
+        "share/vendor/noble-pq.js",
+        "share/post_quantum.js",
         "share/dh_crypto.js",
         "share/protocol.js",
         "share/group_protocol.js",
@@ -520,7 +523,7 @@ test("ArrayBuffer validation accepts other realms and rejects forged tags", () =
 test("strict SAS parsing preserves the original absolute exchange deadline", () => {
     const shared = globalThis.CipherGapShared;
     const expiresAt = 1791134973210;
-    const packet = shared.protocol.build_sas_message("821437", "84A6E5B3", null, expiresAt);
+    const packet = shared.protocol.build_sas_message("821437", "84A6E5B3", shared.formats.exchange.legacy_codec, expiresAt);
     const strict = shared.protocol.parse_strict_exchange_message(packet);
     assert.equal(strict.parsed.expiresAt, expiresAt);
     assert.equal(shared.protocol.get_exchange_expires_at(strict.parsed, expiresAt - 1000), expiresAt);

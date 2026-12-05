@@ -4,7 +4,7 @@ function get_exchange_crypto_context(codecOrId = null) {
     const registry = globalThis.CipherGapShared.formats.exchange;
     const codecId = codecOrId
         ? (typeof codecOrId === "string" ? codecOrId : codecOrId.id)
-        : registry.write_codec;
+        : registry.legacy_codec;
     const format = registry.codecs[codecId];
     const cryptoProfile = format
         ? globalThis.CipherGapShared.formats.crypto.profiles[

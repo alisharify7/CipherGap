@@ -243,22 +243,25 @@ def main():
                 popup=CDP(wait(lambda:next((t for t in targets() if 'popup.html' in t['url']),None)))
                 wait(lambda:popup.evaluate('document.getElementById("securityCard")?.dataset.view')=='no-key')
                 tap_dom(popup,'#exchangeBtn')
-                wait(lambda:phone.evaluate('testSent.some(s=>s.startsWith("start exchange key:"))'))
+                wait(lambda:phone.evaluate('testSent.some(s=>s.startsWith("cg-hybrid-start:"))'))
                 status=shell.evaluate('chrome.storage.local.get('+json.dumps('exchange_status_'+ctx['storageKey'])+')')['exchange_status_'+ctx['storageKey']]
                 started={'ok':True,'nonce':status['nonce']}
                 adb('shell','input','keyevent','4');popup.close()
                 request=wait(lambda:phone.evaluate('testSent.at(-1)'));peer.evaluate('s=>addMessage(s)',request)
                 peer.locator('[data-ciphergap-exchange-action=accept]').click()
-                peer.wait_for_function('testSent.some(s=>s.startsWith("start exchange ack:"))')
-                ack=peer.evaluate('testSent.find(s=>s.startsWith("start exchange ack:"))')
+                peer.wait_for_function('testSent.some(s=>s.startsWith("cg-hybrid-ack:"))')
+                ack=peer.evaluate('testSent.find(s=>s.startsWith("cg-hybrid-ack:"))')
                 phone.evaluate('addMessage('+json.dumps(ack)+')')
-                wait(lambda:phone.evaluate('testSent.some(s=>s.startsWith("cg-sas|"))'))
-                ownkey=shell.evaluate('chrome.storage.local.get('+json.dumps(ctx['storageKey'])+')')[ctx['storageKey']]
+                ownkey=wait(lambda:shell.evaluate('chrome.storage.local.get('+json.dumps(ctx['storageKey'])+')').get(ctx['storageKey']))
                 other=wait(lambda:worker.evaluate('k=>chrome.storage.local.get(k).then(s=>s[k])',peerctx['storageKey']))
                 assert ownkey==other
+                mobile_status='exchange_status_'+ctx['storageKey']
+                desktop_status='exchange_status_'+peerctx['storageKey']
+                local_code=shell.evaluate('chrome.storage.local.get('+json.dumps(mobile_status)+')')[mobile_status]['sas']
+                peer_code=worker.evaluate('k=>chrome.storage.local.get(k).then(s=>s[k].sas)',desktop_status)
+                assert len(local_code)==18 and local_code==peer_code
                 assert action({'action':'mark_key_verified','nonce':started['nonce']})['ok']
                 assert peeraction({'action':'mark_key_verified','nonce':started['nonce']})['ok']
-                time.sleep(.6)  # Native SAS send restores the draft before another send.
                 editor='#editable-message-text' if platform=='bale' else '[contenteditable=true]'
                 text='Android ↔ desktop — سلام 👨‍👩‍👧‍👦 👍🏽'
                 phone.evaluate('(()=>{const e=document.querySelector('+json.dumps(editor)+');if(e.tagName==="TEXTAREA")e.value='+json.dumps(text)+';else{e.textContent="Android ↔ desktop — سلام ";for(const emoji of ["👨‍👩‍👧‍👦","👍🏽"]){const img=document.createElement("img");img.alt=emoji;img.src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";e.append(img," ")}}e.dispatchEvent(new Event("input",{bubbles:true}))})()')
@@ -359,11 +362,11 @@ def main():
                     reverse_exchange=peeraction({'action':'start_key_exchange'});assert reverse_exchange['ok']
                     invitation=peer.evaluate('testSent.at(-1)')
                     phone.evaluate('addMessage('+json.dumps(invitation)+')')
-                    accept='Array.from(document.querySelectorAll("[data-ciphergap-exchange-action=accept]")).at(-1)'
+                    accept='document.querySelector('+json.dumps('[data-ciphergap-nonce="'+reverse_exchange['nonce']+'"] [data-ciphergap-exchange-action=accept]')+')'
                     wait(lambda:phone.evaluate('Boolean('+accept+') && '+accept+'.closest("[data-ciphergap-ui]").dataset.ciphergapNonce==='+json.dumps(reverse_exchange['nonce'])+' && Boolean('+accept+'.getClientRects().length)'))
                     phone.evaluate(accept+'.click()')
                     phone.evaluate(accept+'.click()')  # Existing-key replacement confirmation.
-                    response=wait(lambda:phone.evaluate('testSent.slice('+str(before)+').find(s=>s.startsWith("start exchange ack:"))'))
+                    response=wait(lambda:phone.evaluate('testSent.slice('+str(before)+').find(s=>s.startsWith("cg-hybrid-ack:"))'))
                     peer.evaluate('s=>addMessage(s)',response)
                     previous=ownkey
                     ownkey=wait(lambda:(lambda state:state.get(ctx['storageKey']) if state.get(ctx['storageKey'])!=previous else None)(shell.evaluate('chrome.storage.local.get('+json.dumps(ctx['storageKey'])+')')))
@@ -380,7 +383,7 @@ def main():
                 wait(lambda:phone.evaluate('document.querySelectorAll(".ciphergap-plaintext").length')==0)
                 phone.evaluate('document.getElementById("ciphergap-chat-toggle").click()')
                 phone.close();peer.close()
-                print('PASS Android / desktop '+platform+': ECDH, SAS, text, emoji/sticker picker, native file authentication, media, pause, isolation',flush=True)
+                print('PASS Android / desktop '+platform+': hybrid ML-KEM/P-256 exchange, verification, text, emoji/sticker picker, native file authentication, media, pause, isolation',flush=True)
             desktop.close()
     finally:shutil.rmtree(profile,ignore_errors=True)
     # Inspect only synthetic test secrets: the persisted native blob must be encrypted.

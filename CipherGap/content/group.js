@@ -19,7 +19,7 @@ async function refresh_group_cache() {
     if (get_storage_key() !== storageKey) return;
     let session = stored[name] ?? null;
     if (session && Number(session.expiresAt) <= Date.now()) {
-        await chrome.storage.local.remove(name);
+        await chrome.storage.local.remove([name, group_pending_secret_name(storageKey)]);
         session = null;
     }
     let oldKeys = [];
@@ -54,6 +54,18 @@ async function write_group_membership(storageKey, membership) {
 }
 function group_old_keys_name(storageKey = get_storage_key()) {
     return `${storageKey}__oldkeys`;
+}
+function group_pending_secret_name(storageKey) {
+    return `${storageKey}__groupsecret`;
+}
+async function group_pending_secret(storageKey, gid) {
+    const name = group_pending_secret_name(storageKey);
+    const stored = JSON.parse((await globalThis.CipherGapShared.vault.get([name]))[name] ?? "null");
+    if (stored?.gid !== gid) throw new Error("This group invitation is no longer active.");
+    return stored.secret;
+}
+function group_fingerprint(payload, hybrid) {
+    return GROUP_ECDH.compute_key_fingerprint(payload, hybrid ? "exchange_hybrid_v2" : null);
 }
 async function read_group_old_keys(storageKey = get_storage_key()) {
     const name = group_old_keys_name(storageKey);
@@ -115,23 +127,25 @@ async function start_group_invite() {
     const root = GROUP_PROTOCOL.generate_group_secret();
     const savedKey = forwardSecrecy
         ? (await globalThis.CipherGapShared.keyring.ratchet_forward(root, retention)) ?? root : root;
-    const keys = await new_group_keys();
+    const keys = globalThis.CipherGapShared.pq.generate_keypair();
     const gid = GROUP_PROTOCOL.generate_group_id();
     const expiresAt = Date.now() + GROUP_INVITE_MS;
-    const session = { role: "creator", gid, ...keys, expiresAt, approved: [], at: Date.now() };
+    const session = { role: "creator", gid, hybrid: true, publicKeyB64: keys.publicKeyB64, expiresAt, approved: [], at: Date.now() };
     const name = group_session_name(storageKey);
+    const secretName = group_pending_secret_name(storageKey);
 
-    await chrome.storage.local.set({ [name]: session });
+    await globalThis.CipherGapShared.vault.set({ [name]: session, [secretName]: JSON.stringify({ gid, secret: keys.privateKeyB64 }) });
     try {
-        await adapter.send_message(GROUP_PROTOCOL.build_invite(gid, keys.publicKeyB64, expiresAt), { storageKey });
+        await adapter.send_message(GROUP_PROTOCOL.build_invite(gid, keys.publicKeyB64, expiresAt, true), { storageKey });
     } catch (error) {
-        await chrome.storage.local.remove(name);
+        await chrome.storage.local.remove([name, secretName]);
         throw error;
     }
     // A new invitation starts a new group: remember who owns it and who joins.
-    await write_group_membership(storageKey, { role: "creator", gid, publicKeyB64: keys.publicKeyB64, privateJwk: keys.privateJwk, members: {}, at: Date.now() });
+    await write_group_membership(storageKey, { role: "creator", gid, hybrid: true, members: {}, at: Date.now() });
     // The existing key is replaced only after the invitation was really sent.
     const trustKey = globalThis.CipherGapShared.storage_keys.key_trust(storageKey);
+    await remember_previous_group_key(storageKey, (await globalThis.CipherGapShared.vault.get([storageKey]))[storageKey]);
     await globalThis.CipherGapShared.vault.set({
         [storageKey]: savedKey,
         [trustKey]: { state: "unverified", source: "manual", at: Date.now() }
@@ -141,7 +155,8 @@ async function start_group_invite() {
 }
 
 async function cancel_group_invite() {
-    await chrome.storage.local.remove(group_session_name());
+    const storageKey = get_storage_key();
+    await chrome.storage.local.remove([group_session_name(storageKey), group_pending_secret_name(storageKey)]);
     await refresh_group_cache();
     return {};
 }
@@ -155,20 +170,27 @@ async function join_group(parsed, storageKey) {
     if (group_cache.session?.role === "creator" && group_cache.session.gid === parsed.gid) {
         throw new Error("This is your own invitation.");
     }
-    const keys = await new_group_keys();
+    const hybrid = parsed.hybrid === true;
+    const pq = globalThis.CipherGapShared.pq;
+    const answer = hybrid ? pq.encapsulate(parsed.publicKeyB64) : null;
+    const keys = hybrid ? { publicKeyB64: answer.ciphertextB64 } : await new_group_keys();
     const session = {
-        role: "joiner", gid: parsed.gid, ...keys,
-        fingerprint: await GROUP_ECDH.compute_key_fingerprint(keys.publicKeyB64),
+        role: "joiner", gid: parsed.gid, hybrid, ...keys,
+        fingerprint: await group_fingerprint(keys.publicKeyB64, hybrid),
         creatorPublicKeyB64: parsed.publicKeyB64,
-        creatorFingerprint: await GROUP_ECDH.compute_key_fingerprint(parsed.publicKeyB64),
+        creatorFingerprint: await group_fingerprint(parsed.publicKeyB64, hybrid),
         expiresAt: parsed.expiresAt, at: Date.now()
     };
     const name = group_session_name(storageKey);
-    await chrome.storage.local.set({ [name]: session });
+    const secretName = group_pending_secret_name(storageKey);
+    await globalThis.CipherGapShared.vault.set({
+        [name]: session,
+        ...(hybrid ? { [secretName]: JSON.stringify({ gid: parsed.gid, secret: answer.sharedSecret }) } : {})
+    });
     try {
-        await adapter.send_message(GROUP_PROTOCOL.build_join(parsed.gid, keys.publicKeyB64, parsed.expiresAt), { storageKey });
+        await adapter.send_message(GROUP_PROTOCOL.build_join(parsed.gid, keys.publicKeyB64, parsed.expiresAt, hybrid), { storageKey });
     } catch (error) {
-        await chrome.storage.local.remove(name);
+        await chrome.storage.local.remove([name, secretName]);
         throw error;
     }
     await refresh_group_cache();
@@ -183,7 +205,9 @@ async function approve_group_join(parsed, storageKey) {
     const session = (await chrome.storage.local.get(name))[name];
     if (session?.role !== "creator" || session.gid !== parsed.gid) throw new Error("Only the creator of this invitation can approve members.");
     if (session.expiresAt <= Date.now() || parsed.expiresAt !== session.expiresAt) throw new Error("This join request is not valid for your open invitation.");
-    const fingerprint = await GROUP_ECDH.compute_key_fingerprint(parsed.publicKeyB64);
+    const hybrid = session.hybrid === true;
+    if (hybrid !== Boolean(parsed.hybrid)) throw new Error("This join request uses a different group protocol.");
+    const fingerprint = await group_fingerprint(parsed.publicKeyB64, hybrid);
     if (session.approved.includes(fingerprint)) throw new Error("This member was already approved.");
     const id = `${storageKey}:${parsed.gid}:${fingerprint}`;
     if (group_approvals_in_flight.has(id)) throw new Error("This member is already being approved.");
@@ -191,13 +215,14 @@ async function approve_group_join(parsed, storageKey) {
     try {
         const secret = (await globalThis.CipherGapShared.vault.get([storageKey]))[storageKey];
         if (!secret) throw new Error("This chat has no group key. Create a new invitation.");
-        const sealed = await GROUP_PROTOCOL.seal_group_key(
-            await import_group_private_key(session.privateJwk), parsed.publicKeyB64, session.gid, session.expiresAt, secret
-        );
-        await adapter.send_message(GROUP_PROTOCOL.build_key(session.gid, sealed.fingerprint, sealed.sealed, session.expiresAt), { storageKey });
+        const memberSecret = hybrid ? globalThis.CipherGapShared.pq.decapsulate(await group_pending_secret(storageKey, session.gid), parsed.publicKeyB64) : null;
+        const sealed = hybrid
+            ? await GROUP_PROTOCOL.seal_hybrid_group_key(memberSecret, session.gid, fingerprint, session.expiresAt, secret)
+            : await GROUP_PROTOCOL.seal_group_key(await import_group_private_key(session.privateJwk), parsed.publicKeyB64, session.gid, session.expiresAt, secret);
+        await adapter.send_message(GROUP_PROTOCOL.build_key(session.gid, sealed.fingerprint, sealed.sealed, session.expiresAt, hybrid), { storageKey });
         const membership = await read_group_membership(storageKey);
         if (membership?.role === "creator" && membership.gid === session.gid) {
-            membership.members[fingerprint] = { publicKeyB64: parsed.publicKeyB64, alias: "", at: Date.now() };
+            membership.members[fingerprint] = { ...(hybrid ? { memberSecret } : { publicKeyB64: parsed.publicKeyB64 }), alias: "", at: Date.now() };
             await write_group_membership(storageKey, membership);
         }
         const latest = (await chrome.storage.local.get(name))[name];
@@ -214,15 +239,20 @@ async function handle_group_key(parsed, storageKey) {
     const name = group_session_name(storageKey);
     const session = (await chrome.storage.local.get(name))[name];
     if (session?.role !== "joiner" || session.gid !== parsed.gid || session.fingerprint !== parsed.fingerprint) return;
+    const hybrid = session.hybrid === true;
+    if (hybrid !== Boolean(parsed.hybrid)) return;
     if (session.expiresAt <= Date.now() || parsed.expiresAt !== session.expiresAt) return;
     await require_ciphergap_enabled(storageKey);
-    const secret = await GROUP_PROTOCOL.open_group_key(await import_group_private_key(session.privateJwk), session.creatorPublicKeyB64, parsed);
+    const memberSecret = hybrid ? await group_pending_secret(storageKey, session.gid) : null;
+    const secret = hybrid ? await GROUP_PROTOCOL.open_hybrid_group_key(memberSecret, parsed)
+        : await GROUP_PROTOCOL.open_group_key(await import_group_private_key(session.privateJwk), session.creatorPublicKeyB64, parsed);
     const { forwardSecrecy, retention } = await group_ratchet_settings();
     const savedKey = forwardSecrecy
         ? (await globalThis.CipherGapShared.keyring.ratchet_forward(secret, retention)) ?? secret : secret;
     const keys = globalThis.CipherGapShared.storage_keys;
     const latest = (await chrome.storage.local.get(name))[name];
     if (latest?.gid !== session.gid) return;
+    await remember_previous_group_key(storageKey, (await globalThis.CipherGapShared.vault.get([storageKey]))[storageKey]);
     await globalThis.CipherGapShared.vault.set({
         [storageKey]: savedKey,
         [keys.key_trust(storageKey)]: { state: "unverified", source: "manual", fingerprint: session.creatorFingerprint, at: Date.now() }
@@ -230,9 +260,10 @@ async function handle_group_key(parsed, storageKey) {
     await write_group_membership(storageKey, {
         role: "member", gid: session.gid, privateJwk: session.privateJwk, fingerprint: session.fingerprint,
         creatorPublicKeyB64: session.creatorPublicKeyB64, creatorFingerprint: session.creatorFingerprint,
+        ...(hybrid ? { hybrid, memberSecret } : {}),
         lastRekeyAt: 0, at: Date.now()
     });
-    await chrome.storage.local.remove([name, keys.exchange_status(storageKey)]);
+    await chrome.storage.local.remove([name, group_pending_secret_name(storageKey), keys.exchange_status(storageKey)]);
     show_ciphergap_notice("You joined the secure group. Messages from members now decrypt.", "success", 6000);
 }
 
@@ -240,9 +271,11 @@ async function handle_group_key(parsed, storageKey) {
 async function handle_group_rekey(parsed, storageKey) {
     const membership = await read_group_membership(storageKey);
     if (membership?.role !== "member" || membership.gid !== parsed.gid || membership.fingerprint !== parsed.fingerprint) return;
+    if (Boolean(membership.hybrid) !== Boolean(parsed.hybrid)) return;
     if (parsed.expiresAt <= membership.lastRekeyAt || parsed.expiresAt > Date.now() + 10 * 60 * 1000) return;
     await require_ciphergap_enabled(storageKey);
-    const secret = await GROUP_PROTOCOL.open_group_key(await import_group_private_key(membership.privateJwk), membership.creatorPublicKeyB64, parsed);
+    const secret = membership.hybrid ? await GROUP_PROTOCOL.open_hybrid_group_key(membership.memberSecret, parsed)
+        : await GROUP_PROTOCOL.open_group_key(await import_group_private_key(membership.privateJwk), membership.creatorPublicKeyB64, parsed);
     const { forwardSecrecy, retention } = await group_ratchet_settings();
     const savedKey = forwardSecrecy
         ? (await globalThis.CipherGapShared.keyring.ratchet_forward(secret, retention)) ?? secret : secret;
@@ -272,11 +305,12 @@ async function rekey_group(removeFingerprint = null) {
     const savedKey = forwardSecrecy
         ? (await globalThis.CipherGapShared.keyring.ratchet_forward(root, retention)) ?? root : root;
     const issuedAt = Date.now();
-    const privateKey = await import_group_private_key(membership.privateJwk);
+    const privateKey = membership.hybrid ? null : await import_group_private_key(membership.privateJwk);
     const sealedFor = [];
     for (const [fingerprint, member] of Object.entries(members)) {
-        const sealed = await GROUP_PROTOCOL.seal_group_key(privateKey, member.publicKeyB64, membership.gid, issuedAt, savedKey, "rekey");
-        sealedFor.push(GROUP_PROTOCOL.build_rekey(membership.gid, sealed.fingerprint, sealed.sealed, issuedAt));
+        const sealed = membership.hybrid ? await GROUP_PROTOCOL.seal_hybrid_group_key(member.memberSecret, membership.gid, fingerprint, issuedAt, savedKey, "rekey")
+            : await GROUP_PROTOCOL.seal_group_key(privateKey, member.publicKeyB64, membership.gid, issuedAt, savedKey, "rekey");
+        sealedFor.push(GROUP_PROTOCOL.build_rekey(membership.gid, sealed.fingerprint, sealed.sealed, issuedAt, membership.hybrid));
     }
     // Members first, then ourselves: a failed send must not strand the creator on a key nobody has.
     for (const message of sealedFor) await adapter.send_message(message, { storageKey });
@@ -291,7 +325,7 @@ async function handle_group_action(message) {
     if (message.action === "cancel_group_invite") return cancel_group_invite();
     if (message.action === "rotate_group_key") return rekey_group(null);
     if (message.action === "remove_group_member") {
-        if (!/^[A-F0-9]{8}$/.test(message.fingerprint ?? "")) throw new Error("Invalid member.");
+        if (!globalThis.CipherGapShared.protocol.is_valid_fingerprint(message.fingerprint)) throw new Error("Invalid member.");
         return rekey_group(message.fingerprint);
     }
     throw new Error("Unknown group action.");
@@ -331,7 +365,7 @@ function create_group_card(parsed, signature) {
     card.dataset.ciphergapProtocolSignature = signature;
     card.dataset.ciphergapExpiresAt = String(parsed.expiresAt);
     card.append(group_card_heading(
-        parsed.type === "invite" ? "Secure group invitation"
+        parsed.type === "invite" ? (parsed.hybrid ? "Post-quantum group invitation" : "Legacy group invitation")
             : parsed.type === "join" ? "Request to join the group"
             : parsed.type === "rekey" ? "Group key updated" : "Group key delivered"
     ));
@@ -350,7 +384,7 @@ function create_group_card(parsed, signature) {
     actions.append(button);
     card.append(actions);
 
-    const fingerprintSource = parsed.type === "key" || parsed.type === "rekey" ? Promise.resolve(parsed.fingerprint) : GROUP_ECDH.compute_key_fingerprint(parsed.publicKeyB64);
+    const fingerprintSource = parsed.type === "key" || parsed.type === "rekey" ? Promise.resolve(parsed.fingerprint) : group_fingerprint(parsed.publicKeyB64, parsed.hybrid);
     fingerprintSource.then((fingerprint) => {
         card.dataset.ciphergapFingerprint = fingerprint;
         detail.textContent = `${parsed.type === "invite" ? "Creator" : "Member"} fingerprint · ${globalThis.CipherGapShared.protocol.format_protocol_fingerprint(fingerprint)}`;
@@ -408,13 +442,13 @@ function update_group_cards() {
             else {
                 text = card.dataset.ciphergapReplaceConfirmed === "true"
                     ? "Joining replaces this chat's current key. Older messages may need the previous key."
-                    : "Join only if you expect this invitation and trust its creator.";
+                    : "Compare the creator fingerprint over a trusted channel before joining.";
                 label = card.dataset.ciphergapReplaceConfirmed === "true" ? "Replace key and join" : "Join secure group";
             }
         } else if (type === "join") {
             const approved = own?.role === "creator" && own.approved.includes(card.dataset.ciphergapFingerprint);
             if (own?.role === "creator") {
-                text = approved ? "Approved. This member received the group key." : "Approve only people you recognise in this group.";
+                text = approved ? "Approved. This member received the group key." : "Compare the member fingerprint over a trusted channel before approving.";
                 label = approved ? "" : "Approve member";
             } else text = "Waiting for the group creator to approve this member.";
         }
@@ -474,6 +508,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 setInterval(() => {
     if (!group_is_chat_host()) return;
-    if (group_cache.storageKey !== get_storage_key()) refresh_group_cache().catch(() => {});
+    if (group_cache.storageKey !== get_storage_key() || group_cache.session?.expiresAt <= Date.now()) refresh_group_cache().catch(() => {});
     else update_group_cards();
 }, 1000)?.unref?.();
