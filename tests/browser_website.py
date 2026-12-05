@@ -72,9 +72,16 @@ with sync_playwright() as p:
                 assert page.locator(path).count()==1,path
             elif not urlsplit(path).scheme:
                 response=context.request.get(urljoin(url,path));assert response.ok,(path,response.status)
+    video=page.locator('#demo video')
+    video.evaluate("video=>{video.preload='metadata';video.load()}")
+    page.wait_for_function("document.querySelector('#demo video').readyState >= 1")
     provenance=context.request.get(urljoin(url,'website/screenshots/provenance.json')).json()
-    assert provenance['desktop_version']=='1.7.0' and provenance['android_version']=='0.1.3'
+    assert provenance['desktop_version']=='1.9.0' and provenance['android_version']=='0.1.3'
     assert len(provenance['screenshots'])==12
+    assert abs(video.evaluate('video=>video.duration')-provenance['demo']['duration_seconds']) < 0.1
+    for name,digest in provenance['demo']['files'].items():
+        response=context.request.get(urljoin(url,'website/media/'+name))
+        assert response.ok and hashlib.sha256(response.body()).hexdigest()==digest,name
     for name,digest in provenance['screenshots'].items():
         response=context.request.get(urljoin(url,'website/screenshots/'+name))
         assert hashlib.sha256(response.body()).hexdigest()==digest,name
@@ -87,7 +94,7 @@ with sync_playwright() as p:
         with zipfile.ZipFile(BytesIO(response.body())) as archive:
             if name.endswith('.zip'):
                 manifest=json.loads(archive.read('manifest.json'))
-                assert manifest['version']==downloads['desktop_version'],name
+                assert manifest['version']==name.removeprefix('ciphergap-').rsplit('-',1)[0],name
                 if 'firefox' in name:
                     assert manifest['background'].get('scripts') and not manifest['background'].get('service_worker')
                 else:assert manifest['background'].get('service_worker')
@@ -95,6 +102,10 @@ with sync_playwright() as p:
                 if '-debug' in name:assert digest==provenance['apk_sha256']
                 else:assert downloads['android_build'].startswith('signed release APK')
                 assert 'assets/extension/share/key_transfer.js' in archive.namelist()
+    for browser_name in ['chrome','chromium','firefox']:
+        flavor='firefox' if browser_name=='firefox' else 'chrome'
+        link=page.locator('#install-'+browser_name+' a[download]').get_attribute('href')
+        assert link==f'website/downloads/ciphergap-{downloads["desktop_version"]}-{flavor}.zip'
     apk=page.locator('.apk-download').get_attribute('href')
     assert apk==f'website/downloads/ciphergap-android-{downloads["android_version"]}.apk'
     android=browser.new_context(user_agent='Mozilla/5.0 (Linux; Android 16) Chrome/147.0.0.0 Mobile Safari/537.36', viewport={'width':390,'height':844})
