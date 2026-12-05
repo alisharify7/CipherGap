@@ -28,9 +28,9 @@ CipherGap is a **Chrome/Firefox extension** and an **Android app** that adds an 
 
 ## Demo
 
-A 34-second walkthrough of shipped behaviour: Alice sets up a secure chat, Bob accepts, they verify the code, Alice sends an encrypted message and Bob decrypts it. It was recorded against the **local mock messenger page** from the test suite (never a real messenger or account) by [`docs/demo/record_demo.py`](docs/demo/record_demo.py).
+A 34-second walkthrough of CipherGap **1.9.0**. Alice and Bob set up a post-quantum chat, compare their 18-digit verification codes, and send and open an encrypted message. [`docs/demo/record_demo.py`](docs/demo/record_demo.py) records the real extension with sample messages in the local demo fixture.
 
-<p align="center"><a href="docs/demo/ciphergap-demo.webm"><img src="docs/demo/ciphergap-demo.gif" width="720" alt="Animated demo: two mock chats set up a secure chat, verify a code, send an encrypted message and decrypt it"></a></p>
+<p align="center"><a href="docs/demo/ciphergap-demo.webm"><img src="docs/demo/ciphergap-demo.gif" width="720" alt="CipherGap 1.9.0 demo showing post-quantum setup, 18-digit verification and encrypted messaging"></a></p>
 
 [Download the WebM video](docs/demo/ciphergap-demo.webm)
 
@@ -81,12 +81,12 @@ Screenshots of the app with sample data. Click an image to view it at full size.
 
 <table>
   <tr>
-    <th>Set up a chat key</th>
+    <th>Verify a chat key</th>
     <th>Send encrypted files</th>
     <th>Back up and transfer keys</th>
   </tr>
   <tr>
-    <td><a href="docs/images/security.png"><img src="docs/images/security.png" width="280" alt="CipherGap desktop Security tab showing a sample chat and shared-key controls"></a></td>
+    <td><a href="docs/images/security.png"><img src="docs/images/security.png" width="280" alt="CipherGap 1.9.0 Security tab showing an 18-digit verification code from a sample post-quantum chat"></a></td>
     <td><a href="docs/images/files.png"><img src="docs/images/files.png" width="280" alt="CipherGap desktop Files tab with encrypted sending and automatic receiving controls"></a></td>
     <td><a href="docs/images/transfer.png"><img src="docs/images/transfer.png" width="280" alt="CipherGap desktop Transfer tab with password-encrypted backups and key QR controls"></a></td>
   </tr>
@@ -97,7 +97,7 @@ Screenshots of the app with sample data. Click an image to view it at full size.
 
 <a href="docs/images/android-security.png"><img src="docs/images/android-security.png" width="270" alt="CipherGap Android chat security screen with sample chat details and key verification controls"></a>
 
-The Android app uses the same shared keys and backup format as the desktop extension. Screenshots show desktop **1.7.0** and Android **0.1.3**; the Android download below is **0.1.4**. [Screenshot sources and capture details](https://github.com/alisharify7/CipherGap/blob/website/website/screenshots/provenance.json).
+The Android app uses the same shared keys and backup format as the desktop extension. The desktop screenshots show **1.9.0**. The Android screenshot shows **0.1.3**. The Android download below is **0.1.4**. [Screenshot sources and capture details](https://github.com/alisharify7/CipherGap/blob/website/website/screenshots/provenance.json).
 
 </details>
 
