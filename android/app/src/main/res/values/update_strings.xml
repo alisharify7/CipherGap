@@ -1,0 +1,3 @@
+<resources>
+    <string name="update_install_failed">Android could not install the CipherGap update.</string>
+</resources>

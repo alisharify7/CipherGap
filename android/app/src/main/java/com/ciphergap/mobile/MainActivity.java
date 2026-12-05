@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
@@ -15,6 +16,8 @@ import androidx.webkit.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.*;
 
 public class MainActivity extends Activity {
@@ -42,6 +45,9 @@ public class MainActivity extends Activity {
     String shellPage="home";
     JavaScriptReplyProxy settingsProxy;
     PermissionRequest cameraRequest;
+    private final ExecutorService updateWorker = Executors.newSingleThreadExecutor();
+    private AndroidRelease availableUpdate;
+    private String updateStatus = "idle";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -81,6 +87,86 @@ public class MainActivity extends Activity {
         shell.loadUrl(LOCAL + "/assets/index.html");
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("ciphergap_messages", "CipherGap", NotificationManager.IMPORTANCE_DEFAULT));
         handleNotification(getIntent());
+        checkForUpdates(false);
+    }
+
+    private JSONObject updateState() {
+        JSONObject state = new JSONObject();
+        try {
+            state.put("status", updateStatus);
+            if (availableUpdate != null) state.put("version", availableUpdate.version);
+        } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+        return state;
+    }
+
+    private void updateStatus(String status) {
+        updateStatus = status;
+        if (shell != null) shell.evaluateJavascript("window.renderAndroidUpdate && renderAndroidUpdate(" + updateState() + ")", null);
+    }
+
+    private boolean updating() {
+        return "checking".equals(updateStatus) || "downloading".equals(updateStatus);
+    }
+
+    private void checkForUpdates(boolean manual) {
+        if (updating()) return;
+        updateStatus("checking");
+        updateWorker.execute(() -> {
+            try {
+                AndroidRelease release = AndroidUpdateInstaller.findUpdate();
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    availableUpdate = release;
+                    updateStatus(release == null ? "current" : "available");
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && !isFinishing()) updateStatus(manual ? "check_failed" : "idle");
+                });
+            }
+        });
+    }
+
+    private void installUpdate() {
+        if (updating() || availableUpdate == null || !started || shell.getVisibility() != View.VISIBLE) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            updateStatus("permission");
+            return;
+        }
+        AndroidRelease release = availableUpdate;
+        updateStatus("downloading");
+        updateWorker.execute(() -> {
+            try {
+                int session = AndroidUpdateInstaller.prepare(this, release);
+                runOnUiThread(() -> finishUpdateDownload(session));
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && !isFinishing()) updateStatus(error instanceof SecurityException ? "untrusted" : "install_failed");
+                });
+            }
+        });
+    }
+
+    private void finishUpdateDownload(int session) {
+        try {
+            if (!isDestroyed() && !isFinishing() && started && shell.getVisibility() == View.VISIBLE) {
+                AndroidUpdateInstaller.launch(this, session);
+                updateStatus("installer");
+                return;
+            }
+        } catch (Exception ignored) {
+            // The update can be retried from Settings if Android refused to open the installer.
+        }
+        try { getPackageManager().getPackageInstaller().abandonSession(session); }
+        catch (RuntimeException ignored) { /* The package manager already ended this session. */ }
+        if (!isDestroyed() && !isFinishing()) updateStatus("install_failed");
+    }
+
+    private void requireUpdateSettings(WebView view, boolean local) {
+        if (!local || view != shell || !(LOCAL + "/assets/index.html").equals(view.getUrl()) || !"settings".equals(shellPage)) {
+            throw new SecurityException("Updates can only be started from CipherGap settings.");
+        }
     }
     int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     boolean fa() { return data.optString("ciphergap_ui_language").equals("fa"); }
@@ -211,7 +297,9 @@ public class MainActivity extends Activity {
                     PendingAction action=actions.remove(request.getString("token"));if(action!=null)response(action.proxy,action.id,request.opt("result"),null);break;
                 case "tabs": requireLocal(local);result=chat==null?JSONObject.NULL:new JSONObject().put("id",1).put("url",chat.getUrl());break;
                 case "open_security": showSecurity();break;
-                case "app_state": requireLocal(local);result=new JSONObject().put("compatible",compatible).put("version",BuildConfig.VERSION_NAME).put("debug",BuildConfig.DEBUG).put("notificationsAllowed",notificationAllowed()).put("chatUrl",chat==null?JSONObject.NULL:chat.getUrl());break;
+                case "app_state": requireLocal(local);result=new JSONObject().put("compatible",compatible).put("version",BuildConfig.VERSION_NAME).put("debug",BuildConfig.DEBUG).put("notificationsAllowed",notificationAllowed()).put("update",updateState()).put("chatUrl",chat==null?JSONObject.NULL:chat.getUrl());break;
+                case "update_check": requireUpdateSettings(view,local);checkForUpdates(true);result=updateState();break;
+                case "update_install": requireUpdateSettings(view,local);installUpdate();result=updateState();break;
                 case "navigate_state":requireLocal(local);String page=request.getString("page");if(!Arrays.asList("home","guide","settings").contains(page))throw new IllegalArgumentException();shellPage=page;break;
                 case "open_messenger":requireLocal(local);openMessenger(request.getString("url"));break;
                 case "resume":requireLocal(local);if(chat!=null){bar.setVisibility(View.VISIBLE);shell.setVisibility(View.GONE);if(security!=null)security.setVisibility(View.GONE);chat.setVisibility(View.VISIBLE);}break;
@@ -322,7 +410,7 @@ public class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){handleBack();}
     void handleBack(){closeKeyScanner();if(security!=null&&security.getVisibility()==View.VISIBLE){if(chat!=null){security.setVisibility(View.GONE);chat.setVisibility(View.VISIBLE);}else showShell("home");}else if(chat!=null&&chat.getVisibility()==View.VISIBLE){if(chat.canGoBack())chat.goBack();else showShell("home");}else if(!shellPage.equals("home"))showShell("home");else finish();}
-    @Override protected void onDestroy(){for(Transfer t:downloads.values())t.dispose();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(shell!=null)shell.destroy();if(chat!=null)chat.destroy();if(security!=null)security.destroy();handler.removeCallbacksAndMessages(null);super.onDestroy();}
+    @Override protected void onDestroy(){updateWorker.shutdownNow();for(Transfer t:downloads.values())t.dispose();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(shell!=null)shell.destroy();if(chat!=null)chat.destroy();if(security!=null)security.destroy();handler.removeCallbacksAndMessages(null);super.onDestroy();}
     static final class PendingAction{final JavaScriptReplyProxy proxy;final String id;PendingAction(JavaScriptReplyProxy p,String i){proxy=p;id=i;}}
     static final class Transfer{final File file;final String name,mime;final long size;final WebView owner;final FileOutputStream out;long written;boolean closed;Transfer(File f,String n,String m,long s,WebView o)throws IOException{file=f;name=n;mime=m;size=s;owner=o;out=new FileOutputStream(f);}void dispose(){try{out.close();}catch(IOException ignored){}file.delete();}}
 }

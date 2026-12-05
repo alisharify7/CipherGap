@@ -48,6 +48,20 @@ use Transfer to export a password-encrypted full backup. Install the release, si
 accounts again and restore the backup. Uninstalling without a backup deletes
 local keys. Future releases signed with this production identity update normally.
 
+## Updates from GitHub
+
+CipherGap checks GitHub Releases when you open the app. You can also go to
+**Settings → App updates → Check for updates**. When a new version is available,
+choose **Download and install** and confirm the update in Android’s installer.
+Android may first ask you to allow CipherGap to install apps.
+
+An update must be a stable release asset named `ciphergap-android-X.Y.Z.apk`
+with a SHA-256 digest from GitHub. It can appear on an Android release or
+alongside the browser packages. The app checks the digest, package name, version,
+and production signing certificate before it hands the APK to Android. Existing
+production-signed builds need a manual installation the first time they upgrade
+to a build with this feature.
+
 ## Build
 
 Install JDK 17, Python 3, Android SDK platform 36 and build-tools 36.0.0; accept SDK licenses
